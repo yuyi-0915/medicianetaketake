@@ -1,0 +1,2757 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>你藥乖乖吃 — 智慧藥盒照護管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f3f7f6;
+      color: #1e293b;
+      margin: 0;
+    }
+    /* 頁面切換嚴格控制：未啟用的主畫面徹底隱藏 */
+    .main-screen {
+      display: none !important;
+    }
+    .main-screen.active-screen {
+      display: flex !important;
+    }
+    /* 工作台子頁面切換 */
+    .sub-page {
+      display: none;
+    }
+    .sub-page.active-sub {
+      display: block;
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 自訂捲動條（提醒事件區） */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* 逾期未吃藥亮紅燈動畫 */
+    @keyframes redAlertPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
+        background-color: #ef4444;
+      }
+      50% {
+        box-shadow: 0 0 24px 8px rgba(239, 68, 68, 0.45);
+        background-color: #dc2626;
+      }
+    }
+    .pillbox-red-led {
+      animation: redAlertPulse 1.1s infinite;
+    }
+    /* Face ID 掃描動畫 */
+    @keyframes scanLine {
+      0% { top: 12%; }
+      50% { top: 82%; }
+      100% { top: 12%; }
+    }
+    .face-scan-bar {
+      position: absolute;
+      left: 10%;
+      width: 80%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+      box-shadow: 0 0 8px #38bdf8;
+      animation: scanLine 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- ==================== 1. 登入 / 註冊多步驟引導主畫面 (view-auth) ==================== -->
+  <div id="view-auth" class="main-screen active-screen min-h-screen w-full items-center justify-center p-4 sm:p-6 bg-[#111213] text-slate-100">
+    <div class="max-w-md w-full bg-[#1b1c1e] rounded-3xl border border-white/10 shadow-2xl p-7 sm:p-8 space-y-6">
+      <!-- 頂部品牌列 -->
+      <div class="flex items-center justify-between border-b border-white/10 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md">
+            <i class="fa-solid fa-pills text-lg text-amber-300"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-black tracking-wide text-white">你藥乖乖吃</h1>
+            <p class="text-[11px] text-slate-400">首次使用註冊與帳號驗證</p>
+          </div>
+        </div>
+        <span id="auth-step-indicator" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/10 text-teal-300">
+          步驟 1 / 4
+        </span>
+      </div>
+      <!-- 步驟 1：入口（Google / Apple / 電子郵件輸入，無預設值） -->
+      <div id="auth-step-entry" class="space-y-4">
+        <div class="space-y-2.5">
+          <button type="button" onclick="startProviderAuth('Google')"
+            class="w-full py-3.5 px-4 rounded-xl bg-[#2a2b2e] hover:bg-[#34363a] border border-white/10 text-white font-semibold text-sm flex items-center justify-center gap-3 transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span>使用 Google 繼續</span>
+          </button>
+          <button type="button" onclick="startProviderAuth('Apple')"
+            class="w-full py-3.5 px-4 rounded-xl bg-[#2a2b2e] hover:bg-[#34363a] border border-white/10 text-white font-semibold text-sm flex items-center justify-center gap-3 transition cursor-pointer">
+            <i class="fa-brands fa-apple text-lg"></i>
+            <span>使用 Apple 繼續</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-3 py-1">
+          <div class="h-px bg-white/10 flex-1"></div>
+          <span class="text-xs text-slate-400">或</span>
+          <div class="h-px bg-white/10 flex-1"></div>
+        </div>
+        <form id="email-entry-form" class="space-y-3">
+          <input type="email" id="entry-email" required placeholder="輸入您的電子郵件" autocomplete="email"
+            class="w-full px-4 py-3.5 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          <input type="password" id="entry-password" required minlength="6" placeholder="設定或輸入您的密碼（至少 6 碼）" autocomplete="new-password"
+            class="w-full px-4 py-3.5 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          <!-- 記住我按鍵（切換式按鈕） -->
+          <button type="button" id="btn-remember-entry" onclick="toggleRememberMe()"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#26272a] hover:bg-[#303236] border border-white/15 text-xs font-bold flex items-center justify-between transition cursor-pointer">
+            <span class="flex items-center gap-2 text-slate-200">
+              <i id="icon-remember-entry" class="fa-regular fa-square text-slate-400 text-sm"></i>
+              <span>記住我（下次開啟直接進入藥盒，免重新登入）</span>
+            </span>
+            <span id="badge-remember-entry" class="px-2 py-0.5 rounded-full bg-white/10 text-slate-400">未啟用</span>
+          </button>
+          <button type="submit"
+            class="w-full py-3.5 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-bold text-sm transition cursor-pointer">
+            使用電子郵件繼續
+          </button>
+        </form>
+        <p class="text-[11px] text-slate-400 text-center leading-relaxed">
+          繼續即表示您確認已知悉「你藥乖乖吃」的
+          <button type="button" onclick="openModal('modal-privacy')" class="text-sky-400 underline cursor-pointer">隱私權政策</button>。
+        </p>
+        <div class="pt-3 border-t border-white/10 text-center">
+          <button type="button" onclick="switchAuthStep('login-existing')"
+            class="text-xs text-teal-300 hover:text-teal-200 font-semibold underline underline-offset-4 cursor-pointer">
+            已經有本機註冊帳號？點此直接登入
+          </button>
+        </div>
+      </div>
+      <!-- 步驟 2：電子郵件驗證碼確認 -->
+      <div id="auth-step-verify" class="hidden space-y-5 text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-2xl">
+          <i class="fa-solid fa-paper-plane"></i>
+        </div>
+        <div class="space-y-1.5">
+          <h2 class="text-2xl font-bold text-white">請查看您的電子郵件</h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            我們已產生一組模擬驗證碼寄送至以下信箱（實驗用）：
+          </p>
+          <p id="verify-email-display" class="text-sm font-bold text-teal-300 break-all"></p>
+          <p class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-xl py-2 px-3 mt-2">
+            實驗驗證碼：<span id="generated-otp-code" class="font-mono font-black tracking-widest"></span>
+          </p>
+        </div>
+        <div class="space-y-2 text-left">
+          <label class="block text-xs font-semibold text-slate-300">輸入驗證碼</label>
+          <input type="text" id="verify-otp-input" maxlength="6" placeholder="輸入 6 位數驗證碼"
+            class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-center text-base font-mono tracking-[0.35em] text-white" />
+        </div>
+        <div class="space-y-2.5 text-sm">
+          <button type="button" onclick="confirmVerificationCode()"
+            class="w-full py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black transition cursor-pointer">
+            驗證並繼續
+          </button>
+          <div class="flex flex-col gap-1.5 text-xs">
+            <button type="button" onclick="resendVerificationCode()" class="text-sky-400 underline cursor-pointer">重新傳送電子郵件</button>
+            <button type="button" onclick="switchAuthStep('entry')" class="text-slate-400 underline cursor-pointer">使用其他電子郵件</button>
+          </div>
+        </div>
+      </div>
+      <!-- 步驟 3：條款與隱私同意 -->
+      <div id="auth-step-terms" class="hidden space-y-5">
+        <div class="text-center space-y-1">
+          <h2 class="text-xl font-bold text-white">有幾項內容需要您查看</h2>
+          <p class="text-xs text-slate-400">完成勾選後即可建立您的照護者帳戶</p>
+        </div>
+        <div class="space-y-3 bg-[#26272a] p-4 rounded-2xl border border-white/10 text-xs text-slate-200">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" id="agree-terms-required" class="mt-0.5 w-4 h-4 accent-teal-400 shrink-0 cursor-pointer" />
+            <span class="leading-relaxed">
+              我同意「你藥乖乖吃」的
+              <button type="button" onclick="openModal('modal-privacy')" class="text-sky-400 underline cursor-pointer">消費者條款</button>
+              和使用政策，並確認我已年滿 18 歲。
+            </span>
+          </label>
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" id="agree-marketing-optional" class="mt-0.5 w-4 h-4 accent-teal-400 shrink-0 cursor-pointer" />
+            <span class="leading-relaxed text-slate-300">
+              訂閱不定期的用藥衛教與通知。您可以隨時取消訂閱。（選填）
+            </span>
+          </label>
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="switchAuthStep('verify')"
+            class="px-4 py-3.5 rounded-xl bg-[#2a2b2e] hover:bg-[#34363a] text-slate-300 font-bold text-sm cursor-pointer">
+            上一步
+          </button>
+          <button type="button" onclick="submitTermsAgreement()"
+            class="flex-1 py-3.5 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-black text-sm transition cursor-pointer">
+            建立帳戶
+          </button>
+        </div>
+      </div>
+      <!-- 步驟 4：建立個人檔案（必填：姓名、電話、電子郵件，無預設值） -->
+      <div id="auth-step-profile" class="hidden space-y-5">
+        <div class="text-center space-y-1">
+          <h2 class="text-2xl font-bold text-white">您的名字是什麼？</h2>
+          <p class="text-xs text-slate-400">首次註冊需先建立個人檔案，完成後才能進入藥盒頁面</p>
+        </div>
+        <form id="profile-setup-form" class="space-y-3.5">
+          <div>
+            <label for="setup-name" class="block text-xs font-semibold text-slate-300 mb-1">姓名 / 稱呼 *</label>
+            <input type="text" id="setup-name" required placeholder="請輸入您的名字"
+              class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          </div>
+          <div>
+            <label for="setup-phone" class="block text-xs font-semibold text-slate-300 mb-1">聯絡電話 *</label>
+            <input type="tel" id="setup-phone" required placeholder="請輸入您的手機或市話"
+              class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          </div>
+          <div>
+            <label for="setup-email" class="block text-xs font-semibold text-slate-300 mb-1">電子郵件 *</label>
+            <input type="email" id="setup-email" required placeholder="請輸入您的電子郵件"
+              class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          </div>
+          <button type="submit"
+            class="w-full py-3.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-sm transition cursor-pointer mt-2">
+            完成個人檔案並進入藥盒
+          </button>
+        </form>
+      </div>
+      <!-- 既有本機帳號登入 -->
+      <div id="auth-step-login-existing" class="hidden space-y-4">
+        <div class="text-center space-y-1">
+          <h2 class="text-xl font-bold text-white">登入已建立的帳號</h2>
+          <p class="text-xs text-slate-400">使用您先前在本機註冊的電子郵件與密碼登入</p>
+        </div>
+        <form id="existing-login-form" class="space-y-3">
+          <input type="email" id="existing-email" required placeholder="輸入已註冊的電子郵件"
+            class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          <input type="password" id="existing-password" required placeholder="輸入密碼"
+            class="w-full px-4 py-3 rounded-xl bg-[#26272a] border border-white/15 focus:border-teal-400 outline-none text-sm text-white placeholder:text-slate-500" />
+          <!-- 記住我按鍵（切換式按鈕） -->
+          <button type="button" id="btn-remember-login" onclick="toggleRememberMe()"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#26272a] hover:bg-[#303236] border border-white/15 text-xs font-bold flex items-center justify-between transition cursor-pointer">
+            <span class="flex items-center gap-2 text-slate-200">
+              <i id="icon-remember-login" class="fa-regular fa-square text-slate-400 text-sm"></i>
+              <span>記住我（下次直接進入藥盒）</span>
+            </span>
+            <span id="badge-remember-login" class="px-2 py-0.5 rounded-full bg-white/10 text-slate-400">未啟用</span>
+          </button>
+          <button type="submit"
+            class="w-full py-3.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-sm transition cursor-pointer">
+            登入並進入藥盒
+          </button>
+        </form>
+        <div class="text-center">
+          <button type="button" onclick="switchAuthStep('entry')"
+            class="text-xs text-slate-400 hover:text-white underline cursor-pointer">
+            ← 返回首次註冊流程
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- ==================== 3. 登入後工作台主畫面 (view-app) ==================== -->
+  <div id="view-app" class="main-screen min-h-screen w-full flex-col bg-[#f3f7f6]">
+    <!-- 頂部導覽列：最上欄 App 名稱「你藥乖乖吃」 + 最右上角使用者頭像 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+      <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <!-- 左側：App 名稱與目前照顧對象標示 -->
+        <div class="flex items-center gap-3.5">
+          <button type="button" onclick="openSubPage('page-home')" class="flex items-center gap-3 text-left group cursor-pointer">
+            <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm group-hover:bg-teal-700 transition">
+              <i class="fa-solid fa-pills text-lg text-amber-300"></i>
+            </div>
+            <div>
+              <h1 class="text-xl font-black text-slate-800 tracking-tight leading-none">你藥乖乖吃</h1>
+              <span class="text-[11px] text-teal-600 font-semibold">智慧藥盒照護端</span>
+            </div>
+          </button>
+          <span class="hidden sm:inline-block h-6 w-px bg-slate-200 mx-1"></span>
+          <!-- 當前照顧長輩狀態標籤 -->
+          <div id="header-elder-badge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="current-elder-label">尚未連接智慧藥盒</span>
+          </div>
+        </div>
+        <!-- 最右上角：使用者頭像（點擊跳出長輩照顧的號碼、設定） -->
+        <div class="relative">
+          <button type="button" id="avatar-menu-btn" onclick="toggleAvatarDropdown(event)"
+            class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition cursor-pointer">
+            <div class="text-right hidden md:block">
+              <div id="header-caregiver-name" class="text-xs font-bold text-slate-800">照護者</div>
+              <div class="text-[10px] text-slate-500">點擊切換長輩 / 設定</div>
+            </div>
+            <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-teal-600 to-emerald-500 text-white font-bold flex items-center justify-center shadow-xs">
+              <i class="fa-solid fa-user-nurse text-sm"></i>
+            </div>
+            <i class="fa-solid fa-chevron-down text-xs text-slate-400 mr-1"></i>
+          </button>
+          <!-- 頭像下拉選單：長輩照顧號碼 + 設定 -->
+          <div id="avatar-dropdown" class="hidden absolute right-0 mt-2.5 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-3 z-50">
+            <div class="px-4 pb-2.5 border-b border-slate-100">
+              <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">長輩照顧號碼切換</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">選擇要檢視與設定的用藥長輩</p>
+            </div>
+            <div id="elder-switch-list" class="py-1.5 px-2 space-y-1">
+              <!-- 由 JS 動態渲染長輩名單 -->
+            </div>
+            <div class="my-1.5 border-t border-slate-100"></div>
+            <div class="px-2 space-y-1">
+              <button type="button" onclick="openSubPage('page-account'); closeAvatarDropdown();"
+                class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-slate-700 hover:bg-slate-100 font-medium transition cursor-pointer">
+                <i class="fa-solid fa-gear text-slate-500 w-4 text-center"></i>
+                <span>帳號與藥盒設定</span>
+              </button>
+              <button type="button" onclick="logoutToAuth()"
+                class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-rose-600 hover:bg-rose-50 font-semibold transition cursor-pointer">
+                <i class="fa-solid fa-right-from-bracket w-4 text-center"></i>
+                <span>登出帳號</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <!-- 中央主要內容區 -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-6 py-8 pb-28">
+      <!-- ==================== 子頁面 1：首頁 (圖 3) ==================== -->
+      <section id="page-home" class="sub-page active-sub space-y-8">
+        <!-- 歡迎橫幅與快速狀態 -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div>
+            <h2 id="home-greeting-title" class="text-xl font-bold text-slate-800">尚未連接長輩智慧藥盒</h2>
+            <p id="home-greeting-subtitle" class="text-sm text-slate-500 mt-1">請前往「我的帳號」點選「新增長輩」，透過藍芽連接藥盒後即可開始管理。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openSubPage('page-account'); startBluetoothAddElderFlow();"
+              class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+              <i class="fa-brands fa-bluetooth-b mr-1"></i> 新增長輩（藍芽連接）
+            </button>
+          </div>
+        </div>
+        <!-- 雙欄主版面：左側「提醒事件（可下滑捲動）」 + 右側「智慧藥盒照片卡片（點擊進入關於藥盒）」 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
+          <!-- 左欄：提醒事件區塊 (可下滑看底下其他提醒事件) -->
+          <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                  <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <div>
+                  <h3 class="text-lg font-bold text-slate-800">提醒事件</h3>
+                  <p class="text-xs text-slate-400">可向下滑動檢視所有回診與健檢行程</p>
+                </div>
+              </div>
+              <button type="button" onclick="addNewReminderPrompt()"
+                class="text-xs font-bold text-teal-600 hover:text-teal-700 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                + 新增提醒
+              </button>
+            </div>
+            <!-- 可上下滑動的事件清單容器 -->
+            <div id="reminder-scroll-list" class="custom-scroll overflow-y-auto max-h-72 pr-2 space-y-3 flex-1">
+              <!-- 由 JS 依目前長輩動態載入 -->
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-center text-xs text-slate-400 gap-1.5">
+              <i class="fa-solid fa-angles-down animate-bounce"></i>
+              <span>往下滑動查看更多提醒事件</span>
+            </div>
+          </div>
+          <!-- 右欄：智慧藥盒照片卡片（點選進入關於藥盒頁面） -->
+          <div class="lg:col-span-6 bg-gradient-to-br from-teal-600 to-emerald-700 rounded-3xl shadow-md p-7 text-white flex flex-col justify-between relative overflow-hidden group">
+            <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold tracking-wide">SMART PILLBOX DEVICE</span>
+                <span class="text-xs text-teal-100"><i class="fa-solid fa-hand-pointer mr-1"></i> 點擊下方藥盒進入管理</span>
+              </div>
+              <h3 class="text-2xl font-black mb-1">智慧藥盒</h3>
+              <p class="text-sm text-teal-100">點擊進入「關於藥盒」設定放藥時間、AI 語音、用藥記錄與處方上傳</p>
+            </div>
+            <!-- 可點選的智慧藥盒視覺圖示卡片 -->
+            <button type="button" onclick="openSubPage('page-pillbox')"
+              class="my-6 w-full bg-white/95 hover:bg-white text-slate-800 rounded-2xl p-6 shadow-lg border-2 border-transparent hover:border-amber-300 transition-all transform hover:-translate-y-1 text-left cursor-pointer">
+              <div class="flex items-center gap-5">
+                <!-- 智慧藥盒實體示意圖 (SVG) -->
+                <div class="w-28 h-24 rounded-2xl bg-teal-50 border border-teal-200 flex flex-col items-center justify-center shrink-0 relative p-2">
+                  <div class="grid grid-cols-3 gap-1.5 w-full">
+                    <div class="h-5 rounded bg-teal-500/80 flex items-center justify-center text-[9px] text-white font-bold">早</div>
+                    <div class="h-5 rounded bg-amber-400 flex items-center justify-center text-[9px] text-slate-900 font-bold">午</div>
+                    <div class="h-5 rounded bg-indigo-500/80 flex items-center justify-center text-[9px] text-white font-bold">晚</div>
+                  </div>
+                  <div class="mt-2 w-full h-7 rounded-lg bg-slate-800 flex items-center justify-between px-2.5 text-[10px] text-emerald-400 font-mono">
+                    <span>08:00</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  </div>
+                </div>
+                <div class="flex-1">
+                  <div class="flex items-center justify-between">
+                    <span id="card-box-serial" class="text-xs font-bold text-teal-600">尚未配對藍芽藥盒</span>
+                    <span class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center group-hover:translate-x-1 transition">
+                      <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </span>
+                  </div>
+                  <div class="text-lg font-black text-slate-800 mt-1">進入智慧藥盒控制台</div>
+                  <p class="text-xs text-slate-500 mt-1">包含：放藥排程、AI語音、用藥記錄、處方上傳</p>
+                </div>
+              </div>
+            </button>
+            <div class="flex items-center justify-between text-xs text-teal-100">
+              <span><i class="fa-solid fa-scale-balanced mr-1"></i> 精密秤重感測器：已校準</span>
+              <span><i class="fa-solid fa-microphone-lines mr-1"></i> 親情語音模組：待命</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 2：關於藥盒頁面 (圖 4) ==================== -->
+      <section id="page-pillbox" class="sub-page space-y-6">
+        <!-- 頂部返回欄 -->
+        <div class="flex items-center justify-between bg-white px-6 py-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div class="flex items-center gap-4">
+            <button type="button" onclick="openSubPage('page-home')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>回上一頁</span>
+            </button>
+            <div>
+              <h2 class="text-xl font-black text-slate-800">關於藥盒</h2>
+              <p id="pillbox-subtitle" class="text-xs text-slate-500">請先於「我的帳號」點選「新增長輩」連接藍芽藥盒</p>
+            </div>
+          </div>
+          <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200">
+            <i class="fa-solid fa-box-open"></i> 7日三餐智慧藥盒
+          </span>
+        </div>
+        <!-- 四大功能宮格：① 放藥、② AI語音、③ 記錄、④ 上傳 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- ① 放藥 -> 跳下一個頁面 A -->
+          <button type="button" onclick="openSubPage('page-dispense')"
+            class="bg-white hover:bg-teal-50/40 rounded-3xl p-7 border-2 border-slate-200/80 hover:border-teal-500 shadow-sm hover:shadow-md transition-all text-left flex items-start gap-5 group cursor-pointer">
+            <div class="w-16 h-16 rounded-2xl bg-teal-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+              <span class="text-xs font-bold opacity-80">①</span>
+              <i class="fa-solid fa-tablets text-2xl"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-slate-800 group-hover:text-teal-700">① 放藥</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-100 text-teal-800">頁面 A</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                設定週一至週日「早、午、晚」吃藥時間期限（如 08:00~08:10）與特殊用藥，逾時未吃藥自動亮紅燈並發送 AI 語音與通知。
+              </p>
+              <div class="mt-4 text-xs font-bold text-teal-600 flex items-center gap-1">
+                <span>進入設定放藥排程</span>
+                <i class="fa-solid fa-chevron-right"></i>
+              </div>
+            </div>
+          </button>
+          <!-- ② AI語音 -> 跳下一個頁面 B -->
+          <button type="button" onclick="openSubPage('page-ai-voice')"
+            class="bg-white hover:bg-amber-50/40 rounded-3xl p-7 border-2 border-slate-200/80 hover:border-amber-500 shadow-sm hover:shadow-md transition-all text-left flex items-start gap-5 group cursor-pointer">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500 text-white flex flex-col items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+              <span class="text-xs font-bold opacity-80">②</span>
+              <i class="fa-solid fa-microphone-lines text-2xl"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-slate-800 group-hover:text-amber-700">② AI語音</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">頁面 B</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                選擇女兒、兒子、孫子或孫女語音，導入影片音源進行 AI 語音克隆，將輸入欄文字合成立刻提醒長輩。
+              </p>
+              <div class="mt-4 text-xs font-bold text-amber-600 flex items-center gap-1">
+                <span>進入設定 AI 語音與克隆</span>
+                <i class="fa-solid fa-chevron-right"></i>
+              </div>
+            </div>
+          </button>
+          <!-- ③ 記錄 -> 跳下一個頁面 C -->
+          <button type="button" onclick="openSubPage('page-records')"
+            class="bg-white hover:bg-sky-50/40 rounded-3xl p-7 border-2 border-slate-200/80 hover:border-sky-500 shadow-sm hover:shadow-md transition-all text-left flex items-start gap-5 group cursor-pointer">
+            <div class="w-16 h-16 rounded-2xl bg-sky-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+              <span class="text-xs font-bold opacity-80">③</span>
+              <i class="fa-solid fa-clipboard-list text-2xl"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-slate-800 group-hover:text-sky-700">③ 記錄</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">頁面 C</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                檢視每日開盒感測時間、藥盒重量變化確認，並支援選擇「一週」或「一個月」的用藥完整統計表格。
+              </p>
+              <div class="mt-4 text-xs font-bold text-sky-600 flex items-center gap-1">
+                <span>檢視用藥記錄與週/月統計表</span>
+                <i class="fa-solid fa-chevron-right"></i>
+              </div>
+            </div>
+          </button>
+          <!-- ④ 上傳 -> 點下去跳出「相機 / 相簿 / 檔案」選項欄 -->
+          <button type="button" onclick="openUploadSourceModal()"
+            class="bg-white hover:bg-indigo-50/40 rounded-3xl p-7 border-2 border-slate-200/80 hover:border-indigo-500 shadow-sm hover:shadow-md transition-all text-left flex items-start gap-5 group cursor-pointer">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition">
+              <span class="text-xs font-bold opacity-80">④</span>
+              <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-slate-800 group-hover:text-indigo-700">④ 上傳</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800">頁面 D</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+                拍攝藥袋、慢性病處方箋或選擇照片、檢驗報告文件上傳雲端備份，方便回診時隨時給醫師查閱。
+              </p>
+              <div class="mt-4 text-xs font-bold text-indigo-600 flex items-center gap-1">
+                <span>選擇相機、相簿或檔案上傳</span>
+                <i class="fa-solid fa-chevron-right"></i>
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 3：放藥排程頁面 A (圖 5) ==================== -->
+      <section id="page-dispense" class="sub-page space-y-6">
+        <!-- 頂部返回欄 + 模擬逾時測試按鈕 -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white px-6 py-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div class="flex items-center gap-4">
+            <button type="button" onclick="openSubPage('page-pillbox')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>回關於藥盒</span>
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xl font-black text-slate-800">放藥排程設定（頁面 A）</h2>
+                <span class="px-2.5 py-0.5 rounded-md bg-teal-100 text-teal-800 text-xs font-bold">一週用藥期限表</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">點擊格子即可輸入或修改該時段的用藥期限（例如：08:00~08:10）</p>
+            </div>
+          </div>
+          <!-- 模擬超過 8:10 未開盒吃藥警報測試 -->
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="triggerMissedDoseAlert()"
+              class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 transition cursor-pointer">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <span>模擬超過 8:10 未吃藥警報</span>
+            </button>
+            <button type="button" id="reset-led-btn" onclick="resetPillboxAlert()" class="hidden px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer">
+              解除紅燈
+            </button>
+          </div>
+        </div>
+        <!-- 智慧藥盒狀態燈號橫幅（正常綠燈 / 逾時未吃藥亮紅燈 + AI 語音提醒） -->
+        <div id="pillbox-live-banner" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+          <div class="flex items-center gap-4">
+            <div id="pillbox-led-indicator" class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i class="fa-solid fa-lightbulb text-xl"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="pillbox-led-status-text" class="font-bold text-slate-800">藥盒燈號狀態：正常待命（綠燈）</span>
+              </div>
+              <p id="pillbox-led-desc" class="text-xs text-slate-500 mt-0.5">
+                若超過設定的用藥期限（如 08:10）仍未開盒取藥，藥盒將自動亮紅燈、啟動 AI 語音持續提醒並發送通知。
+              </p>
+            </div>
+          </div>
+          <div id="ai-voice-wave-badge" class="hidden items-center gap-2 px-4 py-2 rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">
+            <i class="fa-solid fa-volume-high animate-bounce"></i>
+            <span>AI 語音播報中：逾時未開盒提醒</span>
+          </div>
+        </div>
+        <!-- 一週七天 × 早/午/晚 放藥時間表格（對應草圖 5 表格） -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-teal-700 text-white text-sm">
+                  <th class="py-4 px-4 font-bold border-r border-teal-600 w-28">時段 \ 星期</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">一 (Mon)</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">二 (Tue)</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">三 (Wed)</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">四 (Thu)</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">五 (Fri)</th>
+                  <th class="py-4 px-3 font-bold border-r border-teal-600">六 (Sat)</th>
+                  <th class="py-4 px-3 font-bold">日 (Sun)</th>
+                </tr>
+              </thead>
+              <tbody id="schedule-table-body" class="divide-y divide-slate-200 text-sm">
+                <!-- 由 JS 動態生成 早 / 午 / 晚 三列與七天格子 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- 表格下方：補充 / 輸入特殊用藥（對應草圖 5 底部） -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                <i class="fa-solid fa-capsules"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-800">補充：輸入特殊用藥</h3>
+                <p class="text-xs text-slate-500">記錄非固定三餐之備用藥、睡前藥、貼片或需隔餐服用之藥物</p>
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 mb-4">
+            <input type="text" id="special-med-name" placeholder="藥品名稱（例：心絞痛舌下含片 / 睡前助眠藥）"
+              class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 focus:border-teal-500 outline-none text-sm" />
+            <input type="text" id="special-med-note" placeholder="服用時機與備註（例：睡前 22:00 / 胸悶時含一顆）"
+              class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 focus:border-teal-500 outline-none text-sm" />
+            <button type="button" onclick="addSpecialMedication()"
+              class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shrink-0 transition cursor-pointer">
+              + 新增特殊用藥
+            </button>
+          </div>
+          <div id="special-med-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <!-- 由 JS 渲染特殊用藥卡片 -->
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 4：AI語音頁面 B（含家人對象下拉選單 + 影片音源 AI 克隆） ==================== -->
+      <section id="page-ai-voice" class="sub-page space-y-6">
+        <div class="flex items-center justify-between bg-white px-6 py-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center gap-4">
+            <button type="button" onclick="openSubPage('page-pillbox')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>回關於藥盒</span>
+            </button>
+            <div>
+              <h2 class="text-xl font-black text-slate-800">② AI 親情語音克隆與提醒設定（頁面 B）</h2>
+              <p class="text-xs text-slate-500 mt-0.5">選擇家人語音對象、導入影片音源抽取聲紋，並將輸入欄文字合成立刻提醒長輩</p>
+            </div>
+          </div>
+        </div>
+        <!-- 區塊 1：選擇語音對象下拉選單 + 導入影片音源進行 AI 語音克隆 -->
+        <div class="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- 左側：下拉選曲語音對象（女兒 / 兒子 / 孫子 / 孫女） -->
+            <div class="lg:col-span-5 p-5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">步驟 1：選擇語音對象</span>
+                <span id="voice-clone-status-badge" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+                  已就緒
+                </span>
+              </div>
+              <div>
+                <label for="voice-target-select" class="block text-sm font-black text-slate-800 mb-1.5">
+                  選擇克隆聲音對象
+                </label>
+                <select id="voice-target-select" onchange="onVoiceTargetChange()"
+                  class="w-full px-4 py-3 rounded-xl border-2 border-amber-300 bg-white text-slate-800 font-bold text-sm focus:border-amber-500 outline-none cursor-pointer">
+                  <option value="女兒">女兒（溫柔女聲 · 聲紋預設檔）</option>
+                  <option value="兒子">兒子（沉穩男聲 · 聲紋預設檔）</option>
+                  <option value="孫子">孫子（活力男聲 · 聲紋預設檔）</option>
+                  <option value="孫女">孫女（俏皮女聲 · 聲紋預設檔）</option>
+                </select>
+              </div>
+              <div class="p-3.5 rounded-xl bg-white border border-amber-200/80 space-y-1.5 text-xs">
+                <div class="flex justify-between">
+                  <span class="text-slate-500">目前選定對象：</span>
+                  <span id="selected-role-display" class="font-black text-amber-800">女兒</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">聲紋來源影片/音源：</span>
+                  <span id="selected-source-display" class="font-bold text-slate-700 truncate max-w-[180px]">預設女兒關懷聲紋模型</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-500">克隆音高 / 語速參數：</span>
+                  <span id="selected-pitch-display" class="font-mono text-slate-600">Pitch 1.12 · Rate 0.96</span>
+                </div>
+              </div>
+            </div>
+            <!-- 右側：導入影片音源 + AI 語音克隆 -->
+            <div class="lg:col-span-7 p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-indigo-800 bg-indigo-100 px-2.5 py-1 rounded-full">步驟 2：導入影片音源並進行 AI 語音克隆</span>
+                <span class="text-[11px] text-slate-400">支援 MP4 / MOV / WEBM 影片或 MP3 / WAV 音源</span>
+              </div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input type="file" id="input-voice-media" accept="video/*,audio/*" class="hidden" onchange="handleVoiceMediaImport(event)" />
+                <button type="button" onclick="document.getElementById('input-voice-media').click()"
+                  class="px-4 py-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border-2 border-dashed border-indigo-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shrink-0">
+                  <i class="fa-solid fa-film text-base"></i>
+                  <span>導入影片 / 音源檔</span>
+                </button>
+                <div class="flex-1 bg-white px-4 py-2.5 rounded-xl border border-slate-200 min-w-0">
+                  <div id="imported-media-name" class="text-xs font-bold text-slate-700 truncate">尚未導入新影片（使用目前選定角色聲紋）</div>
+                  <div id="imported-media-info" class="text-[11px] text-slate-400 mt-0.5">點擊左側按鈕可導入家人影片抽離聲音進行 AI 克隆</div>
+                </div>
+              </div>
+              <!-- 影片預覽縮圖（若導入影片則顯示） -->
+              <div id="voice-video-preview-wrap" class="hidden rounded-xl overflow-hidden bg-black border border-slate-300 max-h-40">
+                <video id="voice-video-player" controls class="w-full max-h-40 object-contain"></video>
+              </div>
+              <!-- AI 克隆進度條 -->
+              <div id="clone-progress-box" class="hidden space-y-1.5">
+                <div class="flex justify-between text-xs font-bold text-indigo-700">
+                  <span id="clone-progress-label">正在擷取影片音軌與訓練 AI 聲紋...</span>
+                  <span id="clone-progress-percent">0%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden">
+                  <div id="clone-progress-bar" class="h-full bg-indigo-600 transition-all duration-200" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button type="button" id="btn-start-clone" onclick="startAiVoiceCloning()"
+                  class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 transition cursor-pointer">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <span>執行 AI 語音克隆</span>
+                </button>
+                <span id="clone-result-hint" class="text-xs text-slate-500">克隆完成後，下方輸入欄文字將以所選對象聲音合成</span>
+              </div>
+            </div>
+          </div>
+          <!-- 區塊 2：輸入欄文字 -> 克隆語音輸出與試聽 -->
+          <div class="pt-4 border-t border-slate-100 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-black text-slate-800">步驟 3：輸入提醒文字並以克隆語音播報</h3>
+                <p class="text-xs text-slate-500">在輸入欄輸入想對長輩說的話，系統將套用「<span id="script-role-label" class="font-bold text-amber-700">女兒</span>」的 AI 克隆聲音合成並播報</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="playClonedVoiceFromInput('normal')"
+                  class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm flex items-center gap-2 cursor-pointer">
+                  <i class="fa-solid fa-play"></i>
+                  <span>克隆語音播報（準時提醒）</span>
+                </button>
+                <button type="button" onclick="playClonedVoiceFromInput('urgent')"
+                  class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 cursor-pointer">
+                  <i class="fa-solid fa-volume-high"></i>
+                  <span>克隆語音播報（逾時警告）</span>
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">準時吃藥語音輸入欄</span>
+                  <span class="text-[11px] text-slate-400">可用於日常用藥提醒</span>
+                </div>
+                <textarea id="voice-normal-script" rows="3" placeholder="請輸入要克隆成家人聲音的提醒文字..."
+                  class="w-full p-3.5 rounded-xl border border-amber-200 focus:border-amber-500 outline-none bg-white text-sm leading-relaxed">阿嬤早安，現在是早上八點，記得打開綠色藥盒吃血壓藥喔，吃完要喝一杯溫開水！</textarea>
+              </div>
+              <div class="p-5 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-rose-800 bg-rose-100 px-2.5 py-1 rounded-full">逾時未開盒警告語音輸入欄</span>
+                  <span class="text-[11px] text-slate-400">亮紅燈時自動循環播報</span>
+                </div>
+                <textarea id="voice-urgent-script" rows="3" placeholder="請輸入逾時未吃藥時的關懷提醒文字..."
+                  class="w-full p-3.5 rounded-xl border border-rose-200 focus:border-rose-500 outline-none bg-white text-sm leading-relaxed">阿嬤，已經超過八點十分囉！藥盒亮紅燈了，請趕快去吃藥，不然大家會擔心喔！</textarea>
+              </div>
+            </div>
+            <!-- 克隆合成狀態列 -->
+            <div id="cloned-playback-banner" class="hidden p-4 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-teal-600 text-white flex items-center justify-center">
+                  <i class="fa-solid fa-wave-square animate-pulse"></i>
+                </div>
+                <div>
+                  <div id="cloned-playback-title" class="text-xs font-black text-teal-900">AI 克隆語音合成播報中</div>
+                  <div id="cloned-playback-text" class="text-xs text-teal-700 mt-0.5"></div>
+                </div>
+              </div>
+              <button type="button" onclick="stopClonedVoice()" class="px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 text-xs font-bold cursor-pointer">
+                停止播報
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 5：用藥記錄頁面 C（含一週 / 一個月資料統計表格） ==================== -->
+      <section id="page-records" class="sub-page space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-6 py-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center gap-4">
+            <button type="button" onclick="openSubPage('page-pillbox')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>回關於藥盒</span>
+            </button>
+            <div>
+              <h2 class="text-xl font-black text-slate-800">③ 智慧藥盒開盒與用藥記錄（頁面 C）</h2>
+              <p class="text-xs text-slate-500 mt-0.5">即時開盒感測紀錄與一週 / 一個月用藥完整資料統計表</p>
+            </div>
+          </div>
+        </div>
+        <!-- 原有近期開盒感測記錄 -->
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-slate-800">近期開盒感測明細</h3>
+          <div class="flex items-center justify-between p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <div class="flex items-center gap-3">
+              <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+              <div>
+                <div class="font-bold text-slate-800 text-sm">今日 08:04 — 早上用藥（準時完成）</div>
+                <div class="text-xs text-slate-500">感測器確認已開盒，藥格重量減少 2.4g（已取出藥物）</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-emerald-700 bg-white px-3 py-1 rounded-full">已確認服藥</span>
+          </div>
+          <div class="flex items-center justify-between p-4 rounded-2xl bg-rose-50 border border-rose-200">
+            <div class="flex items-center gap-3">
+              <i class="fa-solid fa-circle-exclamation text-rose-600 text-xl"></i>
+              <div>
+                <div class="font-bold text-slate-800 text-sm">昨日 18:15 — 晚上用藥（逾時 5 分鐘補吃）</div>
+                <div class="text-xs text-slate-500">18:10 觸發紅燈與 AI 語音提醒，18:15 開盒完成服藥</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-rose-700 bg-white px-3 py-1 rounded-full">經提醒後完成</span>
+          </div>
+        </div>
+        <!-- 新增：用藥資料統計（可選擇一週或一個月，以完整表格呈現） -->
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-table-list"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-black text-slate-800">用藥資料完整統計表</h3>
+                <p id="stats-period-subtitle" class="text-xs text-slate-500">檢視長輩一週（近 7 天）各時段開盒服藥與達成率統計</p>
+              </div>
+            </div>
+            <!-- 週期切換按鈕：一週 / 一個月 -->
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 self-start sm:self-auto">
+              <button type="button" id="btn-stats-week" onclick="switchRecordStatsRange('week')"
+                class="px-4 py-2 rounded-lg bg-sky-600 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+                一週統計 (7天)
+              </button>
+              <button type="button" id="btn-stats-month" onclick="switchRecordStatsRange('month')"
+                class="px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs transition cursor-pointer">
+                一個月統計 (30天)
+              </button>
+            </div>
+          </div>
+          <!-- 統計摘要指標列 -->
+          <div id="stats-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <!-- 由 JS 動態填入總應服次數、準時完成、提醒後補吃、漏服次數 -->
+          </div>
+          <!-- 完整資料統計表格 -->
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-sm text-center border-collapse min-w-[760px]">
+              <thead id="record-stats-thead" class="bg-sky-700 text-white text-xs">
+                <!-- 由 JS 動態生成表頭 -->
+              </thead>
+              <tbody id="record-stats-tbody" class="divide-y divide-slate-200 text-xs">
+                <!-- 由 JS 動態生成統計資料列 -->
+              </tbody>
+              <tfoot id="record-stats-tfoot" class="bg-slate-50 font-bold text-xs border-t-2 border-slate-300">
+                <!-- 由 JS 動態生成總計列 -->
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 6：上傳處方與藥袋頁面 D ==================== -->
+      <section id="page-upload" class="sub-page space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-6 py-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex items-center gap-4">
+            <button type="button" onclick="openSubPage('page-pillbox')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm cursor-pointer">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>回關於藥盒</span>
+            </button>
+            <div>
+              <h2 class="text-xl font-black text-slate-800">④ 處方箋與藥袋雲端上傳（頁面 D）</h2>
+              <p class="text-xs text-slate-500">支援相機直接拍照、從相簿選取照片或上傳各類檢驗文件檔</p>
+            </div>
+          </div>
+          <button type="button" onclick="openUploadSourceModal()"
+            class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 self-start sm:self-auto cursor-pointer">
+            <i class="fa-solid fa-plus"></i>
+            <span>新增上傳（相機 / 相簿 / 檔案）</span>
+          </button>
+        </div>
+        <!-- 三大上傳方式快速入口卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button type="button" onclick="triggerUploadMode('camera')"
+            class="bg-white hover:bg-indigo-50/60 border-2 border-slate-200 hover:border-indigo-500 rounded-2xl p-5 flex items-center gap-4 text-left transition cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+              <i class="fa-solid fa-camera"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-800 text-sm">相機（馬上直接拍照）</div>
+              <div class="text-xs text-slate-500 mt-0.5">開啟鏡頭即時拍攝藥袋或處方</div>
+            </div>
+          </button>
+          <button type="button" onclick="triggerUploadMode('album')"
+            class="bg-white hover:bg-teal-50/60 border-2 border-slate-200 hover:border-teal-500 rounded-2xl p-5 flex items-center gap-4 text-left transition cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center text-xl shrink-0">
+              <i class="fa-solid fa-images"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-800 text-sm">相簿（選取照片）</div>
+              <div class="text-xs text-slate-500 mt-0.5">從相簿中挑選已拍好的藥單照片</div>
+            </div>
+          </button>
+          <button type="button" onclick="triggerUploadMode('file')"
+            class="bg-white hover:bg-amber-50/60 border-2 border-slate-200 hover:border-amber-500 rounded-2xl p-5 flex items-center gap-4 text-left transition cursor-pointer">
+            <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shrink-0">
+              <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-800 text-sm">檔案（選取文件或其他）</div>
+              <div class="text-xs text-slate-500 mt-0.5">選取 PDF 檢驗報告、Word 檔或相關資料</div>
+            </div>
+          </button>
+        </div>
+        <!-- 隱藏的原生檔案與相簿選擇器 -->
+        <input type="file" id="input-album-picker" accept="image/*" class="hidden" onchange="handleSelectedUpload(event, '相簿照片')" />
+        <input type="file" id="input-file-picker" accept="*/*" class="hidden" onchange="handleSelectedUpload(event, '文件檔案')" />
+        <input type="file" id="input-camera-fallback" accept="image/*" capture="environment" class="hidden" onchange="handleSelectedUpload(event, '相機拍攝')" />
+        <!-- 已上傳檔案與照片清單 -->
+        <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-800">已上傳資料清單</h3>
+            <span id="uploaded-count-badge" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">共 2 筆資料</span>
+          </div>
+          <div id="uploaded-files-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 由 JS 動態渲染已上傳檔案/照片 -->
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 子頁面 7：我的帳號（底部工具列 — 新增家庭中心與藥盒連接/藍牙） ==================== -->
+      <section id="page-account" class="sub-page space-y-6">
+        <div class="max-w-4xl mx-auto space-y-6">
+          <!-- 照護者帳號區塊（預設收合，登入填完後不再重複展開） -->
+          <div class="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-xl font-bold shrink-0">
+                  <i class="fa-solid fa-user-nurse"></i>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="account-profile-name" class="text-xl font-black text-slate-800">照護者</h2>
+                    <span id="account-remember-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">
+                      未啟用記住我
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">個人檔案已於登入時建立並收合，需要修改時再展開</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-toggle-remember-account" onclick="toggleRememberMe()"
+                  class="px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs cursor-pointer transition">
+                  記住我：已開啟
+                </button>
+                <button type="button" id="btn-toggle-profile-edit" onclick="toggleProfileEditPanel()"
+                  class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition">
+                  展開修改個資
+                </button>
+              </div>
+            </div>
+            <!-- 預設隱藏的個人資料編輯面板 -->
+            <div id="profile-edit-panel" class="hidden p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">修改已收合的個人資料</span>
+                <button type="button" onclick="toggleProfileEditPanel(false)" class="text-xs text-slate-400 hover:text-slate-600 cursor-pointer">收合</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">姓名 / 稱呼</label>
+                  <input type="text" id="edit-profile-name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-teal-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">聯絡電話</label>
+                  <input type="tel" id="edit-profile-phone" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-teal-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">電子郵件</label>
+                  <input type="email" id="edit-profile-email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-teal-500" />
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button type="button" onclick="saveProfileEdits()"
+                  class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer">
+                  儲存並收合
+                </button>
+              </div>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-800">我照顧的長輩號碼列表</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">首次使用無預設藥盒；點選「新增長輩」透過藍芽連接後，可點擊卡片編輯資料</p>
+                </div>
+                <button type="button" id="btn-toggle-add-elder" onclick="startBluetoothAddElderFlow()"
+                  class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition cursor-pointer">
+                  <i class="fa-brands fa-bluetooth-b"></i>
+                  <span>新增長輩</span>
+                </button>
+              </div>
+              <!-- 藍芽掃描與連線面板（取代原本手動輸入表單） -->
+              <div id="add-elder-form-panel" class="hidden mb-4 p-5 rounded-2xl bg-sky-50/80 border-2 border-sky-200 space-y-4">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2 text-xs font-black text-sky-900">
+                    <i id="ble-scan-spinner" class="fa-brands fa-bluetooth text-sky-600 text-base"></i>
+                    <span id="ble-scan-status-text">準備透過藍芽搜尋附近智慧藥盒...</span>
+                  </div>
+                  <button type="button" onclick="toggleAddElderForm(false)" class="text-xs text-slate-500 hover:text-slate-700 cursor-pointer">收合</button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="requestWebBluetoothOrSimulate(true)"
+                    class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs cursor-pointer">
+                    <i class="fa-brands fa-bluetooth-b mr-1"></i> 使用瀏覽器藍芽配對 (Web Bluetooth)
+                  </button>
+                  <button type="button" onclick="simulateBluetoothScanDevices()"
+                    class="px-4 py-2 rounded-xl bg-white hover:bg-sky-100 border border-sky-300 text-sky-800 font-bold text-xs cursor-pointer">
+                    模擬掃描附近藥盒
+                  </button>
+                </div>
+                <div id="ble-discovered-devices" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+              </div>
+              <div id="account-elder-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+          </div>
+          <!-- 新增功能 1：家庭中心（共享長者資料、家屬同步關心） -->
+          <div class="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                  <i class="fa-solid fa-people-roof"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-black text-slate-800">家庭中心</h3>
+                    <span id="family-hub-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">已開啟共享</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">只要有申辦帳號的家屬都可加入共享長者資料，進行同步關心與用藥通知</p>
+                </div>
+              </div>
+              <!-- 開啟 / 關閉家庭中心開關 -->
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
+                <input type="checkbox" id="toggle-family-hub" checked onchange="toggleFamilyHubFeature()" class="w-4 h-4 accent-teal-600 cursor-pointer" />
+                <span class="text-xs font-bold text-slate-700">啟用家庭共享同步</span>
+              </label>
+            </div>
+            <div id="family-hub-content" class="space-y-4">
+              <!-- 家庭群組邀請碼與加入家屬帳號 -->
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center bg-amber-50/60 p-4 rounded-2xl border border-amber-200/80">
+                <div class="md:col-span-5 flex items-center justify-between md:justify-start gap-3">
+                  <div>
+                    <div class="text-[11px] font-bold text-amber-800">家庭共享群組代碼</div>
+                    <div class="text-base font-black font-mono text-slate-800 tracking-wider">FAM-2026-CARE</div>
+                  </div>
+                  <button type="button" onclick="copyFamilyInviteCode()"
+                    class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold transition cursor-pointer">
+                    <i class="fa-regular fa-copy mr-1"></i>複製代碼
+                  </button>
+                </div>
+                <div class="md:col-span-7 flex flex-col sm:flex-row gap-2">
+                  <input type="email" id="family-invite-email" placeholder="輸入已申辦帳號的家屬 Email（例：brother@gmail.com）"
+                    class="flex-1 px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-xs focus:border-teal-500 outline-none" />
+                  <button type="button" onclick="inviteFamilyMember()"
+                    class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shrink-0 transition cursor-pointer">
+                    + 共享給家屬
+                  </button>
+                </div>
+              </div>
+              <!-- 已同步關心的家屬成員列表 -->
+              <div>
+                <div class="text-xs font-bold text-slate-500 mb-2.5">已加入同步關心的家屬成員：</div>
+                <div id="family-members-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <!-- 由 JS 動態渲染家屬成員 -->
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- 新增功能 2：藥盒連接（斷線重連、手機連結、藍牙新增多個藥盒） -->
+          <div class="bg-white rounded-3xl p-7 border border-slate-200 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center text-xl shrink-0">
+                  <i class="fa-brands fa-bluetooth-b"></i>
+                </div>
+                <div>
+                  <h3 class="text-lg font-black text-slate-800">藥盒連接與藍牙裝置管理</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">透過藍芽連接新增長輩藥盒，若斷線或訊號不穩可隨時重新連結</p>
+                </div>
+              </div>
+              <button type="button" onclick="startBluetoothAddElderFlow()"
+                class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm flex items-center gap-2 self-start sm:self-auto transition cursor-pointer">
+                <i class="fa-brands fa-bluetooth"></i>
+                <span>新增長輩（藍芽掃描）</span>
+              </button>
+            </div>
+            <!-- 已綁定的多個藥盒連線列表（支援手機一鍵重連 / 切換藍牙或 Wi-Fi） -->
+            <div id="connected-pillboxes-list" class="space-y-3">
+              <!-- 由 JS 動態渲染已綁定藥盒與重連按鈕 -->
+            </div>
+          </div>
+          <!-- 登出與清除本機帳號測試資料 -->
+          <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-wrap gap-3 justify-between items-center">
+            <button type="button" onclick="clearLocalAccountsForTest()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+              清除本機註冊紀錄（重新實驗）
+            </button>
+            <button type="button" onclick="logoutToAuth()"
+              class="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition cursor-pointer">
+              <i class="fa-solid fa-right-from-bracket mr-1.5"></i> 登出目前帳號
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- 最底下工具欄：分別為「首頁」、「我的帳號」（對應草圖 3 底部） -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg">
+      <div class="max-w-md mx-auto h-16 grid grid-cols-2">
+        <button type="button" id="nav-btn-home" onclick="openSubPage('page-home')"
+          class="flex flex-col items-center justify-center gap-1 text-teal-600 font-bold text-xs transition cursor-pointer">
+          <i class="fa-solid fa-house text-lg"></i>
+          <span>首頁</span>
+        </button>
+        <button type="button" id="nav-btn-account" onclick="openSubPage('page-account')"
+          class="flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-teal-600 font-bold text-xs transition cursor-pointer">
+          <i class="fa-solid fa-user text-lg"></i>
+          <span>我的帳號</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+  <!-- 彈窗：隱私權政策 -->
+  <div id="modal-privacy" class="hidden fixed inset-0 z-50 bg-black/70 items-center justify-center p-4">
+    <div class="bg-[#1b1c1e] text-slate-200 rounded-3xl max-w-md w-full p-6 border border-white/10 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold text-white">隱私權與消費者條款</h3>
+        <button type="button" onclick="closeModal('modal-privacy')" class="text-slate-400 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        本原型系統僅於您的瀏覽器本機（localStorage）儲存註冊帳號、姓名、電話與電子郵件以供專題測試使用，不會上傳至外部商業伺服器。
+      </p>
+      <button type="button" onclick="closeModal('modal-privacy')" class="w-full py-2.5 rounded-xl bg-white text-slate-900 font-bold text-xs cursor-pointer">
+        我知道了
+      </button>
+    </div>
+  </div>
+  <!-- ==================== 彈窗 C：放藥格子時間設定彈窗 (草圖 5) ==================== -->
+  <div id="modal-slot-editor" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border border-slate-100 space-y-5">
+      <div class="flex justify-between items-center">
+        <h3 id="slot-modal-title" class="text-lg font-black text-slate-800">設定吃藥時間期限</h3>
+        <button type="button" onclick="closeModal('modal-slot-editor')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        設定該格子的用藥期限（例如 <span class="font-bold text-teal-700">08:00 ~ 08:10</span>）。若超過結束時間仍未開盒取藥，藥盒將亮紅燈並啟動 AI 語音提醒。
+      </p>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">開始提醒時間</label>
+          <input type="time" id="slot-start-time" value="08:00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">最晚用藥期限</label>
+          <input type="time" id="slot-end-time" value="08:10" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">藥格內容備註</label>
+        <input type="text" id="slot-med-note" placeholder="例：降血壓藥 1 顆、維他命 B 群"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button type="button" onclick="clearSlotTime()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs cursor-pointer">
+          清空此時段
+        </button>
+        <button type="button" onclick="saveSlotTime()" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer">
+          儲存用藥期限
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- ==================== 彈窗 D：「⚠️ 您的長輩尚未用藥，請確認」通知彈窗 (草圖 5) ==================== -->
+  <div id="modal-missed-alert" class="hidden fixed inset-0 z-50 bg-rose-950/70 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl border-4 border-rose-500 text-center space-y-5 animate-bounce">
+      <div class="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-3xl">
+        <i class="fa-solid fa-bell"></i>
+      </div>
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-black mb-2">智慧藥盒緊急通知</span>
+        <h3 class="text-xl font-black text-rose-600">⚠️ 您的長輩尚未用藥，請確認</h3>
+        <p id="missed-alert-detail" class="text-sm text-slate-600 mt-2">
+          #01 王奶奶 已超過 <strong>08:10</strong> 仍未開啟藥盒！<br/>藥盒目前<strong>亮紅燈</strong>，AI 語音正持續提醒中。
+        </p>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal('modal-missed-alert')" class="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm cursor-pointer">
+          我知道了，立即聯繫長輩
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- ==================== 彈窗 E：「④ 上傳」選擇來源選項欄（相機 / 相簿 / 檔案） ==================== -->
+  <div id="modal-upload-source" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-black text-slate-800">選擇上傳方式</h3>
+          <p class="text-xs text-slate-500">請選擇要上傳藥袋、照片或文件的方式</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-upload-source')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <!-- 選項 1：相機（馬上直接拍照） -->
+        <button type="button" onclick="triggerUploadMode('camera')"
+          class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 flex items-center gap-4 text-left transition cursor-pointer">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-camera"></i>
+          </div>
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">相機（馬上直接拍照）</div>
+            <div class="text-xs text-slate-500 mt-0.5">立即開啟相機鏡頭拍攝藥袋或處方箋</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>
+        <!-- 選項 2：相簿（從相簿中選取照片） -->
+        <button type="button" onclick="triggerUploadMode('album')"
+          class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-teal-500 hover:bg-teal-50/50 flex items-center gap-4 text-left transition cursor-pointer">
+          <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-images"></i>
+          </div>
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">相簿（從相簿中選取照片）</div>
+            <div class="text-xs text-slate-500 mt-0.5">開啟裝置相簿挑選已儲存的藥單照片</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>
+        <!-- 選項 3：檔案（從檔案中選取文件檔或其他東西） -->
+        <button type="button" onclick="triggerUploadMode('file')"
+          class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 hover:bg-amber-50/50 flex items-center gap-4 text-left transition cursor-pointer">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-folder-open"></i>
+          </div>
+          <div class="flex-1">
+            <div class="font-bold text-slate-800 text-base">檔案（從檔案中選取文件或其他）</div>
+            <div class="text-xs text-slate-500 mt-0.5">選取 PDF 檢驗報告、Word 檔或其他文件資料</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400"></i>
+        </button>
+      </div>
+      <button type="button" onclick="closeModal('modal-upload-source')"
+        class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm transition cursor-pointer">
+        取消
+      </button>
+    </div>
+  </div>
+  <!-- ==================== 彈窗 F：即時相機拍照視窗 ==================== -->
+  <div id="modal-camera-capture" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-700 space-y-4">
+      <div class="flex justify-between items-center">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+          <h3 class="text-base font-bold">相機即時拍攝</h3>
+        </div>
+        <button type="button" onclick="closeCameraModal()" class="text-slate-400 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="relative rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-slate-700">
+        <video id="camera-video-preview" autoplay playsinline class="w-full h-full object-cover"></video>
+        <canvas id="camera-capture-canvas" class="hidden"></canvas>
+        <div id="camera-fallback-notice" class="hidden p-6 text-center space-y-3">
+          <i class="fa-solid fa-camera-slash text-3xl text-slate-400"></i>
+          <p class="text-xs text-slate-300">目前瀏覽器未偵測到可用鏡頭或權限未開啟，您可以改用系統相機選擇器拍照。</p>
+          <button type="button" onclick="document.getElementById('input-camera-fallback').click()"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
+            開啟系統拍照
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center justify-center gap-4 pt-1">
+        <button type="button" onclick="closeCameraModal()"
+          class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold cursor-pointer">
+          取消
+        </button>
+        <button type="button" id="btn-take-photo" onclick="captureCameraPhoto()"
+          class="px-6 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black shadow-lg flex items-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-camera"></i>
+          <span>立即拍照並上傳</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- 彈窗：編輯已連接的長輩與藥盒內容 -->
+  <div id="modal-edit-elder" class="hidden fixed inset-0 z-50 bg-slate-900/60 items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 shadow-2xl space-y-5">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-black text-slate-800">編輯長輩與藥盒內容</h3>
+          <p class="text-xs text-slate-500 mt-0.5">藍芽編號：<span id="edit-elder-ble-id" class="font-mono font-bold text-teal-700"></span></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-edit-elder')" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="edit-elder-form" class="space-y-3.5">
+        <input type="hidden" id="edit-elder-index" />
+        <div>
+          <label for="edit-elder-name" class="block text-xs font-bold text-slate-700 mb-1">名字 / 代稱 *</label>
+          <input type="text" id="edit-elder-name" required placeholder="例：王奶奶"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="edit-elder-relation" class="block text-xs font-bold text-slate-700 mb-1">關係 *</label>
+          <input type="text" id="edit-elder-relation" required placeholder="例：祖母"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="edit-elder-age" class="block text-xs font-bold text-slate-700 mb-1">年紀 *</label>
+          <input type="number" id="edit-elder-age" required min="1" max="130" placeholder="例：82"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none text-sm" />
+        </div>
+        <div>
+          <label for="edit-elder-box-name" class="block text-xs font-bold text-slate-700 mb-1">藥盒名稱 *</label>
+          <input type="text" id="edit-elder-box-name" required placeholder="例：客廳 7 日智慧藥盒"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-teal-500 outline-none text-sm" />
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closeModal('modal-edit-elder')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer">取消</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm cursor-pointer">儲存變更</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- 輕量提示 Toast -->
+  <div id="toast-box" class="fixed top-20 right-6 z-50 hidden bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg items-center gap-2">
+    <i class="fa-solid fa-circle-info text-teal-400"></i>
+    <span id="toast-text">提示訊息</span>
+  </div>
+  <script>
+    // ==================== 帳號、「記住我」與首次註冊引導狀態 ====================
+    const STORAGE_USERS_KEY = 'pillbox_users_v1';
+    const STORAGE_SESSION_KEY = 'pillbox_session_v1';
+    const STORAGE_REMEMBER_KEY = 'pillbox_remember_me_v1';
+    let rememberMeEnabled = localStorage.getItem(STORAGE_REMEMBER_KEY) === 'true';
+    let pendingAuthDraft = {
+      provider: 'email',
+      email: '',
+      password: '',
+      otpCode: ''
+    };
+    let currentCaregiver = null;
+    function loadUsers() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+    function saveUsers(users) {
+      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+    }
+    function syncRememberMeUI() {
+      const pairs = [
+        ['icon-remember-entry', 'badge-remember-entry', 'btn-remember-entry'],
+        ['icon-remember-login', 'badge-remember-login', 'btn-remember-login']
+      ];
+      pairs.forEach(([iconId, badgeId, btnId]) => {
+        const icon = document.getElementById(iconId);
+        const badge = document.getElementById(badgeId);
+        const btn = document.getElementById(btnId);
+        if (!icon || !badge || !btn) return;
+        if (rememberMeEnabled) {
+          icon.className = 'fa-solid fa-square-check text-teal-400 text-sm';
+          badge.textContent = '已記住';
+          badge.className = 'px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300';
+          btn.className = 'w-full py-2.5 px-4 rounded-xl bg-teal-950/50 hover:bg-teal-900/50 border border-teal-400/50 text-xs font-bold flex items-center justify-between transition cursor-pointer';
+        } else {
+          icon.className = 'fa-regular fa-square text-slate-400 text-sm';
+          badge.textContent = '未啟用';
+          badge.className = 'px-2 py-0.5 rounded-full bg-white/10 text-slate-400';
+          btn.className = 'w-full py-2.5 px-4 rounded-xl bg-[#26272a] hover:bg-[#303236] border border-white/15 text-xs font-bold flex items-center justify-between transition cursor-pointer';
+        }
+      });
+      const accBtn = document.getElementById('btn-toggle-remember-account');
+      const accPill = document.getElementById('account-remember-pill');
+      if (accBtn && accPill) {
+        if (rememberMeEnabled) {
+          accBtn.textContent = '記住我：已開啟';
+          accBtn.className = 'px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs cursor-pointer transition';
+          accPill.textContent = '已記住登入';
+          accPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+        } else {
+          accBtn.textContent = '記住我：已關閉';
+          accBtn.className = 'px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold text-xs cursor-pointer transition';
+          accPill.textContent = '未啟用記住我';
+          accPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500';
+        }
+      }
+    }
+    function toggleRememberMe() {
+      rememberMeEnabled = !rememberMeEnabled;
+      localStorage.setItem(STORAGE_REMEMBER_KEY, String(rememberMeEnabled));
+      if (rememberMeEnabled && currentCaregiver) {
+        localStorage.setItem(STORAGE_SESSION_KEY, currentCaregiver.email);
+      } else if (!rememberMeEnabled) {
+        localStorage.removeItem(STORAGE_SESSION_KEY);
+      }
+      syncRememberMeUI();
+      showToast(rememberMeEnabled ? '已開啟「記住我」，下次開啟可直接進入藥盒' : '已關閉「記住我」');
+    }
+    function toggleProfileEditPanel(forceState) {
+      const panel = document.getElementById('profile-edit-panel');
+      const btn = document.getElementById('btn-toggle-profile-edit');
+      const shouldShow = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+      if (btn) btn.textContent = shouldShow ? '收合個資' : '展開修改個資';
+    }
+    function switchAuthStep(step) {
+      const steps = ['entry', 'verify', 'terms', 'profile', 'login-existing'];
+      steps.forEach(s => {
+        const el = document.getElementById(`auth-step-${s}`);
+        if (el) el.classList.add('hidden');
+      });
+      const target = document.getElementById(`auth-step-${step}`);
+      if (target) target.classList.remove('hidden');
+      const mapLabel = {
+        'entry': '步驟 1 / 4',
+        'verify': '步驟 2 / 4',
+        'terms': '步驟 3 / 4',
+        'profile': '步驟 4 / 4',
+        'login-existing': '帳號登入'
+      };
+      document.getElementById('auth-step-indicator').textContent = mapLabel[step] || '';
+    }
+    function generateOtp() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+    function startProviderAuth(provider) {
+      const email = prompt(`請輸入您的 ${provider} 電子郵件以進行實驗註冊：`, '');
+      if (!email || !email.trim() || !email.includes('@')) {
+        showToast('請輸入有效的電子郵件');
+        return;
+      }
+      const password = prompt('請設定此帳號的實驗密碼（至少 6 碼）：', '');
+      if (!password || password.length < 6) {
+        showToast('密碼至少需要 6 個字元');
+        return;
+      }
+      beginVerification(provider, email.trim().toLowerCase(), password);
+    }
+    document.getElementById('email-entry-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const email = document.getElementById('entry-email').value.trim().toLowerCase();
+      const password = document.getElementById('entry-password').value;
+      if (!email || password.length < 6) return;
+      beginVerification('email', email, password);
+    });
+    function beginVerification(provider, email, password) {
+      const otp = generateOtp();
+      pendingAuthDraft = { provider, email, password, otpCode: otp };
+      document.getElementById('verify-email-display').textContent = email;
+      document.getElementById('generated-otp-code').textContent = otp;
+      document.getElementById('verify-otp-input').value = '';
+      switchAuthStep('verify');
+      showToast('已產生模擬驗證碼，請輸入後繼續');
+    }
+    function resendVerificationCode() {
+      const otp = generateOtp();
+      pendingAuthDraft.otpCode = otp;
+      document.getElementById('generated-otp-code').textContent = otp;
+      showToast('已重新產生模擬驗證碼');
+    }
+    function confirmVerificationCode() {
+      const inputVal = document.getElementById('verify-otp-input').value.trim();
+      if (inputVal !== pendingAuthDraft.otpCode) {
+        showToast('驗證碼不正確，請輸入上方顯示的 6 位數實驗驗證碼');
+        return;
+      }
+      document.getElementById('agree-terms-required').checked = false;
+      document.getElementById('agree-marketing-optional').checked = false;
+      switchAuthStep('terms');
+    }
+    function submitTermsAgreement() {
+      const requiredChecked = document.getElementById('agree-terms-required').checked;
+      if (!requiredChecked) {
+        showToast('請先勾選同意消費者條款與年滿 18 歲');
+        return;
+      }
+      document.getElementById('setup-name').value = '';
+      document.getElementById('setup-phone').value = '';
+      document.getElementById('setup-email').value = pendingAuthDraft.email || '';
+      switchAuthStep('profile');
+    }
+    document.getElementById('profile-setup-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('setup-name').value.trim();
+      const phone = document.getElementById('setup-phone').value.trim();
+      const email = document.getElementById('setup-email').value.trim().toLowerCase();
+      const marketingOptIn = document.getElementById('agree-marketing-optional').checked;
+      if (!name || !phone || !email) {
+        showToast('請完整填入姓名、電話與電子郵件');
+        return;
+      }
+      const users = loadUsers();
+      const newUser = {
+        name,
+        phone,
+        email,
+        password: pendingAuthDraft.password,
+        provider: pendingAuthDraft.provider,
+        marketingOptIn,
+        createdAt: formatNowTime()
+      };
+      const existingIdx = users.findIndex(u => u.email === email);
+      if (existingIdx >= 0) users[existingIdx] = newUser;
+      else users.push(newUser);
+      saveUsers(users);
+      if (rememberMeEnabled) {
+        localStorage.setItem(STORAGE_SESSION_KEY, email);
+      }
+      currentCaregiver = newUser;
+      toggleProfileEditPanel(false);
+      enterWorkspace();
+      showToast('個人檔案建立完成並已收合，已進入智慧藥盒頁面！');
+    });
+    document.getElementById('existing-login-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const email = document.getElementById('existing-email').value.trim().toLowerCase();
+      const password = document.getElementById('existing-password').value;
+      const users = loadUsers();
+      const found = users.find(u => u.email === email && u.password === password);
+      if (!found) {
+        showToast('查無此帳號或密碼錯誤，請先完成首次註冊');
+        return;
+      }
+      if (rememberMeEnabled) {
+        localStorage.setItem(STORAGE_SESSION_KEY, found.email);
+      } else {
+        localStorage.removeItem(STORAGE_SESSION_KEY);
+      }
+      currentCaregiver = found;
+      toggleProfileEditPanel(false);
+      enterWorkspace();
+      showToast(`歡迎回來，${found.name}！`);
+    });
+    function saveProfileEdits() {
+      const name = document.getElementById('edit-profile-name').value.trim();
+      const phone = document.getElementById('edit-profile-phone').value.trim();
+      const email = document.getElementById('edit-profile-email').value.trim().toLowerCase();
+      if (!name || !phone || !email) {
+        showToast('姓名、電話與電子郵件皆不可為空');
+        return;
+      }
+      const users = loadUsers();
+      const idx = users.findIndex(u => u.email === currentCaregiver.email);
+      currentCaregiver = { ...currentCaregiver, name, phone, email };
+      if (idx >= 0) {
+        users[idx] = currentCaregiver;
+        saveUsers(users);
+      }
+      if (rememberMeEnabled) {
+        localStorage.setItem(STORAGE_SESSION_KEY, email);
+      }
+      syncProfileUI();
+      toggleProfileEditPanel(false);
+      showToast('已更新並儲存個人資料');
+    }
+    // ==================== 藥盒與照護資料（首次使用為空狀態，依帳號持久化） ====================
+    const STORAGE_ELDERS_PREFIX = 'pillbox_elders_v1_';
+    function createEmptySchedule() {
+      const days = ['一', '二', '三', '四', '五', '六', '日'];
+      const makeRow = (defVal) => Object.fromEntries(days.map(d => [d, defVal]));
+      return {
+        '早': makeRow('08:00~08:10'),
+        '午': makeRow(''),
+        '晚': makeRow('18:00~18:10')
+      };
+    }
+    let eldersData = [];
+    let activeElderIndex = -1;
+    function getUserEldersStorageKey() {
+      const email = currentCaregiver?.email || 'guest';
+      return `${STORAGE_ELDERS_PREFIX}${email}`;
+    }
+    function loadUserEldersFromStorage() {
+      try {
+        const raw = localStorage.getItem(getUserEldersStorageKey());
+        const parsed = raw ? JSON.parse(raw) : [];
+        eldersData = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        eldersData = [];
+      }
+      eldersData.forEach(e => {
+        if (!Array.isArray(e.reminders)) e.reminders = [];
+        if (!Array.isArray(e.specialMeds)) e.specialMeds = [];
+        if (!e.schedule) e.schedule = createEmptySchedule();
+      });
+      activeElderIndex = eldersData.length > 0 ? 0 : -1;
+      connectedPillboxes = [];
+      rebuildConnectedPillboxes();
+    }
+    function saveUserEldersToStorage() {
+      try {
+        localStorage.setItem(getUserEldersStorageKey(), JSON.stringify(eldersData));
+      } catch (err) {
+        console.warn('無法儲存長輩資料', err);
+      }
+    }
+    // 依目前長輩清單重建「已連接藥盒」列表（保留既有連線狀態）
+    function rebuildConnectedPillboxes() {
+      const previous = connectedPillboxes;
+      connectedPillboxes = eldersData.map(e => {
+        const prev = previous.find(b => b.boxId === e.boxId);
+        return {
+          boxId: e.boxId,
+          boxName: e.boxName,
+          label: `#${e.id} ${e.name} — ${e.boxName}`,
+          mode: prev ? prev.mode : '藍芽 BLE 已配對',
+          signal: prev ? prev.signal : '訊號穩定',
+          battery: e.battery || '100%',
+          status: prev ? prev.status : 'online'
+        };
+      });
+    }
+    // 沒有任何長輩時，避免操作藥盒功能造成錯誤
+    function getActiveElderOrToast() {
+      const elder = activeElderIndex >= 0 ? eldersData[activeElderIndex] : null;
+      if (!elder) showToast('請先於「我的帳號」點選「新增長輩」並連接藍芽藥盒');
+      return elder;
+    }
+    function elderRelationText(item) {
+      const age = item.age ? `${item.age}歲` : '未填年紀';
+      return `${item.relation || '未設定關係'} · ${age}`;
+    }
+    let editingSlot = { period: '早', day: '一' };
+    // ==================== 我的帳號新增狀態：家庭中心 & 藥盒藍牙連接 ====================
+    let isFamilyHubEnabled = true;
+    let familyMembers = [];
+    let connectedPillboxes = [];
+    // ==================== ③ 記錄頁面新增狀態：一週 / 一個月統計表格資料 ====================
+    let activeStatsRange = 'week';
+    const weeklyRecordStats = [
+      { date: '12/08 (一)', morning: '準時 (08:03)', noon: '準時 (12:34)', evening: '準時 (18:05)', due: 3, onTime: 3, late: 0, missed: 0 },
+      { date: '12/09 (二)', morning: '準時 (08:01)', noon: '準時 (12:38)', evening: '補吃 (18:16)', due: 3, onTime: 2, late: 1, missed: 0 },
+      { date: '12/10 (三)', morning: '準時 (08:05)', noon: '準時 (12:31)', evening: '準時 (18:02)', due: 3, onTime: 3, late: 0, missed: 0 },
+      { date: '12/11 (四)', morning: '準時 (08:07)', noon: '漏服 (未開盒)', evening: '準時 (18:08)', due: 3, onTime: 2, late: 0, missed: 1 },
+      { date: '12/12 (五)', morning: '準時 (08:02)', noon: '準時 (12:40)', evening: '準時 (18:04)', due: 3, onTime: 3, late: 0, missed: 0 },
+      { date: '12/13 (六)', morning: '準時 (08:32)', noon: '準時 (12:35)', evening: '補吃 (18:15)', due: 3, onTime: 2, late: 1, missed: 0 },
+      { date: '12/14 (日)', morning: '準時 (08:04)', noon: '準時 (12:33)', evening: '準時 (18:06)', due: 3, onTime: 3, late: 0, missed: 0 }
+    ];
+    const monthlyRecordStats = [
+      { period: '第 1 週 (11/15 ~ 11/21)', due: 21, onTime: 19, late: 1, missed: 1, avgOpenTime: '08:04 / 12:35 / 18:06' },
+      { period: '第 2 週 (11/22 ~ 11/28)', due: 21, onTime: 20, late: 1, missed: 0, avgOpenTime: '08:02 / 12:33 / 18:05' },
+      { period: '第 3 週 (11/29 ~ 12/05)', due: 21, onTime: 18, late: 2, missed: 1, avgOpenTime: '08:06 / 12:39 / 18:09' },
+      { period: '第 4 週 (12/06 ~ 12/14)', due: 27, onTime: 24, late: 2, missed: 1, avgOpenTime: '08:04 / 12:36 / 18:07' }
+    ];
+    // ② AI 語音克隆角色設定（女兒 / 兒子 / 孫子 / 孫女）
+    const voiceProfiles = {
+      '女兒': {
+        sourceName: '預設女兒關懷聲紋模型',
+        pitch: 1.15,
+        rate: 0.96,
+        cloned: true,
+        pendingMediaName: '',
+        pendingMediaUrl: ''
+      },
+      '兒子': {
+        sourceName: '預設兒子沉穩聲紋模型',
+        pitch: 0.88,
+        rate: 0.95,
+        cloned: true,
+        pendingMediaName: '',
+        pendingMediaUrl: ''
+      },
+      '孫子': {
+        sourceName: '預設孫子活力聲紋模型',
+        pitch: 1.02,
+        rate: 1.04,
+        cloned: true,
+        pendingMediaName: '',
+        pendingMediaUrl: ''
+      },
+      '孫女': {
+        sourceName: '預設孫女俏皮聲紋模型',
+        pitch: 1.24,
+        rate: 1.02,
+        cloned: true,
+        pendingMediaName: '',
+        pendingMediaUrl: ''
+      }
+    };
+    let activeVoiceRole = '女兒';
+    let cloneTimer = null;
+    // 已上傳檔案資料
+    let uploadedItems = [
+      {
+        name: '115年1月心臟科連續處方箋.pdf',
+        source: '文件檔案',
+        time: '2026/01/05 14:20',
+        size: '1.2 MB',
+        type: 'file',
+        previewUrl: null
+      },
+      {
+        name: '早晚降血壓藥袋說明拍攝.jpg',
+        source: '相機拍攝',
+        time: '2026/01/08 09:15',
+        size: '840 KB',
+        type: 'image',
+        previewUrl: null
+      }
+    ];
+    let cameraStream = null;
+    // ==================== 獨立主畫面切換（登入 / 註冊 / 系統工作台） ====================
+    function switchMainScreen(screenId) {
+      document.querySelectorAll('.main-screen').forEach(el => {
+        el.classList.remove('active-screen');
+      });
+      const target = document.getElementById(screenId);
+      if (target) {
+        target.classList.add('active-screen');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    // 登入／註冊完成後進入系統工作台
+    function syncProfileUI() {
+      if (!currentCaregiver) return;
+      const nameText = currentCaregiver.name || '照護者';
+      const headerName = document.getElementById('header-caregiver-name');
+      const accountName = document.getElementById('account-profile-name');
+      if (headerName) headerName.textContent = nameText;
+      if (accountName) accountName.textContent = nameText;
+      const nameInput = document.getElementById('edit-profile-name');
+      const phoneInput = document.getElementById('edit-profile-phone');
+      const emailInput = document.getElementById('edit-profile-email');
+      if (nameInput) nameInput.value = currentCaregiver.name || '';
+      if (phoneInput) phoneInput.value = currentCaregiver.phone || '';
+      if (emailInput) emailInput.value = currentCaregiver.email || '';
+      syncRememberMeUI();
+    }
+    function enterWorkspace() {
+      syncProfileUI();
+      loadUserEldersFromStorage();
+      familyMembers = [
+        { name: `${currentCaregiver.name}（主照護者）`, email: currentCaregiver.email, role: '管理員', status: '同步中' }
+      ];
+      switchMainScreen('view-app');
+      openSubPage('page-home');
+      renderAllWorkspaceData();
+      syncVoiceRoleUI();
+    }
+    function resetAuthForms() {
+      ['entry-email', 'entry-password', 'existing-email', 'existing-password', 'verify-otp-input'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      pendingAuthDraft = { provider: 'email', email: '', password: '', otpCode: '' };
+    }
+    // 只有點擊「登出」才會返回註冊／登入畫面
+    function logoutToAuth() {
+      stopClonedVoice();
+      closeAvatarDropdown();
+      localStorage.removeItem(STORAGE_SESSION_KEY);
+      currentCaregiver = null;
+      eldersData = [];
+      activeElderIndex = -1;
+      connectedPillboxes = [];
+      familyMembers = [];
+      toggleProfileEditPanel(false);
+      toggleAddElderForm(false);
+      resetAuthForms();
+      syncRememberMeUI();
+      switchMainScreen('view-auth');
+      switchAuthStep('entry');
+      showToast('已安全登出「你藥乖乖吃」');
+    }
+    function clearLocalAccountsForTest() {
+      if (!confirm('確定要清除本機所有註冊帳號、長輩與藥盒資料並重新實驗嗎？')) return;
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(STORAGE_ELDERS_PREFIX)) keysToRemove.push(key);
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+      localStorage.removeItem(STORAGE_USERS_KEY);
+      localStorage.removeItem(STORAGE_SESSION_KEY);
+      localStorage.removeItem(STORAGE_REMEMBER_KEY);
+      rememberMeEnabled = false;
+      logoutToAuth();
+      showToast('已清除本機註冊紀錄，可重新體驗首次註冊流程');
+    }
+    // ==================== 工作台子頁面導覽（絕不觸發登出） ====================
+    function openSubPage(pageId) {
+      document.querySelectorAll('.sub-page').forEach(p => p.classList.remove('active-sub'));
+      const target = document.getElementById(pageId);
+      if (target) target.classList.add('active-sub');
+      // 更新底部工具列狀態（首頁 / 我的帳號）
+      const btnHome = document.getElementById('nav-btn-home');
+      const btnAccount = document.getElementById('nav-btn-account');
+      if (pageId === 'page-account') {
+        btnAccount.className = 'flex flex-col items-center justify-center gap-1 text-teal-600 font-bold text-xs transition cursor-pointer';
+        btnHome.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-teal-600 font-bold text-xs transition cursor-pointer';
+      } else {
+        btnHome.className = 'flex flex-col items-center justify-center gap-1 text-teal-600 font-bold text-xs transition cursor-pointer';
+        btnAccount.className = 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-teal-600 font-bold text-xs transition cursor-pointer';
+      }
+    }
+    // ==================== 右上角頭像下拉與長輩切換 ====================
+    function toggleAvatarDropdown(event) {
+      event.stopPropagation();
+      const menu = document.getElementById('avatar-dropdown');
+      menu.classList.toggle('hidden');
+    }
+    function closeAvatarDropdown() {
+      document.getElementById('avatar-dropdown').classList.add('hidden');
+    }
+    document.addEventListener('click', function(e) {
+      const dropdown = document.getElementById('avatar-dropdown');
+      const btn = document.getElementById('avatar-menu-btn');
+      if (dropdown && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+    function switchElder(index) {
+      activeElderIndex = index;
+      closeAvatarDropdown();
+      renderAllWorkspaceData();
+      showToast(`已切換照顧對象為：#${eldersData[index].id} ${eldersData[index].name}`);
+    }
+    // ==================== 藍芽新增長輩與編輯長輩/藥盒內容 ====================
+    function toggleAddElderForm(forceState) {
+      const panel = document.getElementById('add-elder-form-panel');
+      const shouldShow = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldShow);
+    }
+    function startBluetoothAddElderFlow() {
+      toggleAddElderForm(true);
+      simulateBluetoothScanDevices();
+    }
+    function simulateBluetoothScanDevices() {
+      const statusEl = document.getElementById('ble-scan-status-text');
+      const listEl = document.getElementById('ble-discovered-devices');
+      statusEl.textContent = '正在掃描附近藍芽智慧藥盒...';
+      const candidates = [
+        { bleId: `BLE-PB-${Math.floor(1000 + Math.random() * 9000)}`, defaultBoxName: '智慧藥盒 A 款', rssi: '-52 dBm' },
+        { bleId: `BLE-PB-${Math.floor(1000 + Math.random() * 9000)}`, defaultBoxName: '7 日分裝藥盒', rssi: '-64 dBm' }
+      ];
+      setTimeout(() => {
+        statusEl.textContent = '已發現附近藍芽藥盒，請點選「連線並建立長輩」：';
+        listEl.innerHTML = candidates.map(dev => `
+          <div class="p-3.5 rounded-2xl bg-white border border-sky-200 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-black text-slate-800">${dev.defaultBoxName}</div>
+              <div class="text-[11px] font-mono text-sky-700 mt-0.5">${dev.bleId} · ${dev.rssi}</div>
+            </div>
+            <button type="button" onclick="completeBluetoothPairing('${dev.bleId}', '${dev.defaultBoxName}')"
+              class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shrink-0 cursor-pointer">
+              藍芽連線
+            </button>
+          </div>
+        `).join('');
+      }, 350);
+    }
+    async function requestWebBluetoothOrSimulate() {
+      const statusEl = document.getElementById('ble-scan-status-text');
+      if (!navigator.bluetooth || !navigator.bluetooth.requestDevice) {
+        showToast('目前瀏覽器不支援 Web Bluetooth，已切換為模擬藍芽掃描');
+        simulateBluetoothScanDevices();
+        return;
+      }
+      try {
+        statusEl.textContent = '等待系統藍芽配對視窗...';
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true
+        });
+        const shortId = (device.id || String(Date.now())).replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase();
+        const bleId = `BLE-PB-${shortId || Math.floor(1000 + Math.random() * 9000)}`;
+        const boxName = device.name || 'Web Bluetooth 智慧藥盒';
+        completeBluetoothPairing(bleId, boxName);
+      } catch {
+        showToast('已取消系統藍芽配對，您仍可使用模擬掃描連線');
+        simulateBluetoothScanDevices();
+      }
+    }
+    function completeBluetoothPairing(bleId, boxName) {
+      const id = String(eldersData.length + 1).padStart(2, '0');
+      const newElder = {
+        id,
+        boxId: bleId,
+        name: `待設定長輩 #${id}`,
+        relation: '未設定關係',
+        age: '',
+        boxName: boxName || '智慧藥盒',
+        battery: '100%',
+        reminders: [],
+        schedule: createEmptySchedule(),
+        specialMeds: []
+      };
+      eldersData.push(newElder);
+      activeElderIndex = eldersData.length - 1;
+      saveUserEldersToStorage();
+      toggleAddElderForm(false);
+      renderAllWorkspaceData();
+      openEditElderModal(activeElderIndex);
+      showToast(`藍芽連線成功（${bleId}），請編輯長輩與藥盒內容`);
+    }
+    function openEditElderModal(index) {
+      const elder = eldersData[index];
+      if (!elder) return;
+      document.getElementById('edit-elder-index').value = String(index);
+      document.getElementById('edit-elder-ble-id').textContent = elder.boxId;
+      document.getElementById('edit-elder-name').value = elder.name || '';
+      document.getElementById('edit-elder-relation').value = elder.relation || '';
+      document.getElementById('edit-elder-age').value = elder.age || '';
+      document.getElementById('edit-elder-box-name').value = elder.boxName || '';
+      openModal('modal-edit-elder');
+    }
+    document.getElementById('edit-elder-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const idx = Number(document.getElementById('edit-elder-index').value);
+      const elder = eldersData[idx];
+      if (!elder) return;
+      elder.name = document.getElementById('edit-elder-name').value.trim();
+      elder.relation = document.getElementById('edit-elder-relation').value.trim();
+      elder.age = document.getElementById('edit-elder-age').value.trim();
+      elder.boxName = document.getElementById('edit-elder-box-name').value.trim();
+      saveUserEldersToStorage();
+      closeModal('modal-edit-elder');
+      renderAllWorkspaceData();
+      showToast(`已更新 ${elder.name} 的藥盒資料`);
+    });
+    // ==================== 渲染所有工作台資料（支援首次使用空狀態） ====================
+    function renderAllWorkspaceData() {
+      rebuildConnectedPillboxes();
+      const elder = activeElderIndex >= 0 ? eldersData[activeElderIndex] : null;
+      const emptyReminderHtml = `
+        <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+          尚無提醒事件，連接長輩藥盒後可新增回診與用藥提醒。
+        </div>`;
+      if (!elder) {
+        document.getElementById('current-elder-label').textContent = '尚未連接智慧藥盒';
+        document.getElementById('home-greeting-title').textContent = '尚未連接長輩智慧藥盒';
+        document.getElementById('home-greeting-subtitle').textContent = '目前為首次使用空狀態，請點選「新增長輩」透過藍芽連接藥盒。';
+        document.getElementById('card-box-serial').textContent = '尚未配對藍芽藥盒';
+        document.getElementById('pillbox-subtitle').textContent = '請先於「我的帳號」點選「新增長輩」連接藍芽藥盒';
+        document.getElementById('reminder-scroll-list').innerHTML = emptyReminderHtml;
+      } else {
+        const ageText = elder.age ? `${elder.age}歲` : '未填年紀';
+        document.getElementById('current-elder-label').textContent = `照顧對象：#${elder.id} ${elder.name}（${elder.boxId}）`;
+        document.getElementById('home-greeting-title').textContent = `目前正在照護：#${elder.id} ${elder.name}（${elder.relation} · ${ageText}）`;
+        document.getElementById('home-greeting-subtitle').textContent = `藥盒名稱：${elder.boxName} ｜ 藍芽編號：${elder.boxId}`;
+        document.getElementById('card-box-serial').textContent = `藍芽編號 ${elder.boxId} · ${elder.boxName}`;
+        document.getElementById('pillbox-subtitle').textContent = `管理 #${elder.id} ${elder.name}（${elder.boxName}）的智慧藥盒四大核心功能`;
+        // 首頁「提醒事件」可捲動列表
+        document.getElementById('reminder-scroll-list').innerHTML = elder.reminders.length
+          ? elder.reminders.map(r => `
+            <div class="p-4 rounded-2xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/70 flex items-center justify-between gap-3 transition">
+              <div class="flex items-center gap-3.5">
+                <div class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-center shrink-0 min-w-[62px]">
+                  <div class="text-sm font-black text-teal-700">${r.date}</div>
+                </div>
+                <div>
+                  <div class="font-bold text-slate-800 text-sm">${r.title}</div>
+                  <div class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${r.location}</div>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-600 shrink-0">
+                ${r.tag}
+              </span>
+            </div>
+          `).join('')
+          : `<div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">尚無提醒事件，點擊右上角「+ 新增提醒」建立行程。</div>`;
+      }
+      // 頭像下拉的長輩切換列表
+      document.getElementById('elder-switch-list').innerHTML = eldersData.length
+        ? eldersData.map((item, idx) => {
+          const isCurrent = idx === activeElderIndex;
+          return `
+            <button type="button" onclick="switchElder(${idx})"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition cursor-pointer ${isCurrent ? 'bg-teal-50 text-teal-800 font-bold' : 'hover:bg-slate-50 text-slate-700'}">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg ${isCurrent ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-600'} text-xs font-black flex items-center justify-center">
+                  #${item.id}
+                </span>
+                <div>
+                  <div class="text-xs font-bold">${item.name}</div>
+                  <div class="text-[10px] font-mono text-slate-400">${item.boxId}</div>
+                </div>
+              </div>
+              ${isCurrent ? '<i class="fa-solid fa-check text-teal-600 text-xs"></i>' : ''}
+            </button>
+          `;
+        }).join('')
+        : `<div class="px-3 py-3 text-xs text-slate-400 text-center">尚未連接任何藥盒</div>`;
+      // 「放藥」七日表格
+      const days = ['一', '二', '三', '四', '五', '六', '日'];
+      const periods = ['早', '午', '晚'];
+      const schedule = elder ? elder.schedule : createEmptySchedule();
+      document.getElementById('schedule-table-body').innerHTML = periods.map(period => `
+        <tr>
+          <td class="py-4 px-3 font-black text-slate-700 bg-slate-50 border-r border-slate-200">${period}</td>
+          ${days.map(day => {
+            const val = schedule[period][day];
+            return `
+              <td onclick="openSlotEditor('${period}', '${day}')"
+                class="p-2.5 border-r border-slate-200 hover:bg-teal-50 cursor-pointer transition group">
+                ${val
+                  ? `<div class="py-2 px-1.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 font-bold text-xs group-hover:bg-teal-600 group-hover:text-white transition">
+                      ${val}
+                     </div>`
+                  : `<div class="py-2 px-1.5 rounded-xl border border-dashed border-slate-200 text-slate-300 text-xs group-hover:border-teal-400 group-hover:text-teal-600">
+                      + 設定
+                     </div>`
+                }
+              </td>
+            `;
+          }).join('')}
+        </tr>
+      `).join('');
+      // 特殊用藥
+      const specialMeds = elder ? elder.specialMeds : [];
+      document.getElementById('special-med-list').innerHTML = specialMeds.map((m, idx) => `
+        <div class="p-4 rounded-2xl bg-purple-50/60 border border-purple-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-slate-800 text-sm">${m.name}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${m.note}</div>
+          </div>
+          <button type="button" onclick="removeSpecialMed(${idx})" class="text-slate-400 hover:text-rose-600 text-xs p-1.5 cursor-pointer">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      `).join('');
+      // 「我的帳號」長輩卡片（可點擊編輯、切換檢視）
+      document.getElementById('account-elder-cards').innerHTML = eldersData.length
+        ? eldersData.map((item, idx) => {
+          const isCurrent = idx === activeElderIndex;
+          return `
+            <div onclick="openEditElderModal(${idx})"
+              class="p-4 rounded-2xl border ${isCurrent ? 'border-teal-500 bg-teal-50/40' : 'border-slate-200 bg-white'} hover:border-teal-400 transition cursor-pointer flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-black text-slate-800">#${item.id} ${item.name}</span>
+                    ${isCurrent ? '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">檢視中</span>' : ''}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">${elderRelationText(item)}</div>
+                  <div class="text-xs font-bold text-teal-700 mt-1">藥盒：${item.boxName}</div>
+                  <div class="text-[11px] font-mono text-slate-400 mt-0.5">藍芽編號：${item.boxId}</div>
+                </div>
+                <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 shrink-0">
+                  <i class="fa-solid fa-pen mr-1"></i>編輯
+                </span>
+              </div>
+              <div class="flex justify-end gap-2" onclick="event.stopPropagation()">
+                <button type="button" onclick="openEditElderModal(${idx})" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">編輯內容</button>
+                <button type="button" onclick="switchElder(${idx}); openSubPage('page-home');" class="px-3.5 py-1.5 rounded-xl ${isCurrent ? 'bg-teal-700' : 'bg-teal-600 hover:bg-teal-700'} text-white text-xs font-bold cursor-pointer">切換檢視</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+        : `<div class="sm:col-span-2 p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
+            <div class="text-sm font-bold text-slate-700">目前尚未連接任何智慧藥盒</div>
+            <div class="text-xs text-slate-500">請點選上方「新增長輩」透過藍芽連接藥盒，連接後即可編輯長輩與藥盒名稱。</div>
+          </div>`;
+      // 家庭中心、藥盒連接、記錄統計、已上傳清單
+      renderFamilyMembers();
+      renderConnectedPillboxes();
+      renderRecordStatsTable();
+      renderUploadedFiles();
+    }
+    // ==================== 我的帳號功能 1：家庭中心共享管理 ====================
+    function toggleFamilyHubFeature() {
+      const checkbox = document.getElementById('toggle-family-hub');
+      isFamilyHubEnabled = checkbox.checked;
+      const pill = document.getElementById('family-hub-status-pill');
+      const content = document.getElementById('family-hub-content');
+      if (isFamilyHubEnabled) {
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold';
+        pill.textContent = '已開啟共享';
+        content.classList.remove('opacity-45', 'pointer-events-none');
+        showToast('已開啟家庭中心！家屬可即時同步關心長者用藥資料');
+      } else {
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 text-xs font-bold';
+        pill.textContent = '已暫停共享';
+        content.classList.add('opacity-45', 'pointer-events-none');
+        showToast('已暫停家庭中心資料共享');
+      }
+    }
+    function copyFamilyInviteCode() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText('FAM-2026-CARE').catch(() => {});
+      }
+      showToast('已複製家庭共享代碼：FAM-2026-CARE');
+    }
+    function inviteFamilyMember() {
+      const input = document.getElementById('family-invite-email');
+      const email = input.value.trim();
+      if (!email || !email.includes('@')) {
+        showToast('請輸入正確的家屬帳號 Email');
+        return;
+      }
+      const prefix = email.split('@')[0];
+      familyMembers.push({
+        name: `${prefix}（受邀家屬）`,
+        email: email,
+        role: '共享家屬',
+        status: '已同步長輩資料'
+      });
+      input.value = '';
+      renderFamilyMembers();
+      showToast(`已將長者資料共享給家屬帳號：${email}`);
+    }
+    function removeFamilyMember(idx) {
+      if (idx === 0) return;
+      const removed = familyMembers.splice(idx, 1)[0];
+      renderFamilyMembers();
+      showToast(`已移除家屬共享：${removed.name}`);
+    }
+    function renderFamilyMembers() {
+      const container = document.getElementById('family-members-list');
+      if (!container) return;
+      container.innerHTML = familyMembers.map((m, idx) => `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-full ${idx === 0 ? 'bg-teal-600 text-white' : 'bg-amber-500 text-white'} font-bold text-xs flex items-center justify-center shrink-0">
+              ${m.name.slice(0, 1)}
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800 truncate">${m.name}</div>
+              <div class="text-[11px] text-slate-500 truncate">${m.email}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+              ${m.status}
+            </span>
+            ${idx > 0
+              ? `<button type="button" onclick="removeFamilyMember(${idx})" class="text-slate-400 hover:text-rose-600 text-xs p-1 cursor-pointer" title="移除共享"><i class="fa-solid fa-xmark"></i></button>`
+              : ''
+            }
+          </div>
+        </div>
+      `).join('');
+    }
+    // ==================== 我的帳號功能 2：藥盒重新連結與藍牙多裝置連接 ====================
+    function renderConnectedPillboxes() {
+      const container = document.getElementById('connected-pillboxes-list');
+      if (!container) return;
+      container.innerHTML = connectedPillboxes.map((box, idx) => {
+        const isOnline = box.status === 'online';
+        return `
+          <div class="p-4 rounded-2xl border ${isOnline ? 'border-slate-200 bg-slate-50/70' : 'border-amber-300 bg-amber-50/50'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-xl ${isOnline ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'} flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid ${isOnline ? 'fa-link' : 'fa-triangle-exclamation'}"></i>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-black text-slate-800 text-sm">${box.label}</span>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">${box.boxId}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-200 text-amber-900'}">
+                    ${isOnline ? '連線正常' : '訊號不穩定'}
+                  </span>
+                </div>
+                <div class="text-xs text-slate-500 mt-1">
+                  連線方式：${box.mode} ｜ ${box.signal} ｜ 電量 ${box.battery}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+              <button type="button" onclick="reconnectPillboxViaPhone(${idx})"
+                class="px-3.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-300 hover:border-sky-400 text-slate-700 hover:text-sky-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
+                <i class="fa-solid fa-mobile-screen-button text-sky-600"></i>
+                <span>手機重新連結</span>
+              </button>
+              <button type="button" onclick="connectBoxViaBluetooth(${idx})"
+                class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer">
+                <i class="fa-brands fa-bluetooth-b"></i>
+                <span>藍牙直連</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    function reconnectPillboxViaPhone(idx) {
+      const box = connectedPillboxes[idx];
+      showToast(`📱 正在透過手機重新喚醒並連接「${box.boxId}」...`);
+      setTimeout(() => {
+        box.status = 'online';
+        box.signal = '訊號已恢復穩定 (-45 dBm)';
+        renderConnectedPillboxes();
+        showToast(`✅ 「${box.label}」已透過手機重新連線成功！`);
+      }, 650);
+    }
+    function connectBoxViaBluetooth(idx) {
+      const box = connectedPillboxes[idx];
+      showToast(`🔵 正在建立與「${box.boxId}」的藍牙低功耗通道...`);
+      setTimeout(() => {
+        box.status = 'online';
+        box.mode = '藍牙 5.2 專屬直連';
+        box.signal = '藍牙近場穩定 (-40 dBm)';
+        renderConnectedPillboxes();
+        showToast(`🔵 已透過藍牙成功連結「${box.label}」！`);
+      }, 650);
+    }
+    // ==================== ③ 記錄頁面新增功能：一週 / 一個月資料統計表格 ====================
+    function switchRecordStatsRange(range) {
+      activeStatsRange = range;
+      const btnWeek = document.getElementById('btn-stats-week');
+      const btnMonth = document.getElementById('btn-stats-month');
+      const subtitle = document.getElementById('stats-period-subtitle');
+      if (range === 'week') {
+        btnWeek.className = 'px-4 py-2 rounded-lg bg-sky-600 text-white font-bold text-xs shadow-xs transition cursor-pointer';
+        btnMonth.className = 'px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs transition cursor-pointer';
+        subtitle.textContent = '檢視長輩一週（近 7 天）各時段開盒服藥與達成率統計';
+      } else {
+        btnMonth.className = 'px-4 py-2 rounded-lg bg-sky-600 text-white font-bold text-xs shadow-xs transition cursor-pointer';
+        btnWeek.className = 'px-4 py-2 rounded-lg text-slate-600 hover:text-slate-900 font-bold text-xs transition cursor-pointer';
+        subtitle.textContent = '檢視長輩一個月（近 30 天分週彙總）完整用藥統計與平均開盒時間';
+      }
+      renderRecordStatsTable();
+    }
+    function renderRecordStatsTable() {
+      const summaryEl = document.getElementById('stats-summary-cards');
+      const theadEl = document.getElementById('record-stats-thead');
+      const tbodyEl = document.getElementById('record-stats-tbody');
+      const tfootEl = document.getElementById('record-stats-tfoot');
+      if (!summaryEl || !theadEl || !tbodyEl || !tfootEl) return;
+      const rows = activeStatsRange === 'week' ? weeklyRecordStats : monthlyRecordStats;
+      const totalDue = rows.reduce((s, r) => s + r.due, 0);
+      const totalOnTime = rows.reduce((s, r) => s + r.onTime, 0);
+      const totalLate = rows.reduce((s, r) => s + r.late, 0);
+      const totalMissed = rows.reduce((s, r) => s + r.missed, 0);
+      const overallRate = totalDue > 0 ? Math.round(((totalOnTime + totalLate) / totalDue) * 100) : 100;
+      summaryEl.innerHTML = `
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] text-slate-500 font-bold">總應服藥次數</div>
+          <div class="text-xl font-black text-slate-800 mt-0.5">${totalDue} <span class="text-xs font-normal">次</span></div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[11px] text-emerald-700 font-bold">準時開盒服藥</div>
+          <div class="text-xl font-black text-emerald-700 mt-0.5">${totalOnTime} <span class="text-xs font-normal">次</span></div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+          <div class="text-[11px] text-amber-700 font-bold">提醒後補吃</div>
+          <div class="text-xl font-black text-amber-700 mt-0.5">${totalLate} <span class="text-xs font-normal">次</span></div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+          <div class="text-[11px] text-sky-700 font-bold">整體服藥達成率</div>
+          <div class="text-xl font-black text-sky-700 mt-0.5">${overallRate}% <span class="text-[11px] font-bold text-rose-600">(漏服 ${totalMissed} 次)</span></div>
+        </div>
+      `;
+      const formatCellBadge = (txt) => {
+        if (txt.startsWith('準時')) return `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold">${txt}</span>`;
+        if (txt.startsWith('補吃')) return `<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold">${txt}</span>`;
+        return `<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-600 font-bold">${txt}</span>`;
+      };
+      if (activeStatsRange === 'week') {
+        theadEl.innerHTML = `
+          <tr>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">日期 / 星期</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">早上開盒狀態</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">中午開盒狀態</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">晚上開盒狀態</th>
+            <th class="py-3.5 px-2 font-bold border-r border-sky-600">應服</th>
+            <th class="py-3.5 px-2 font-bold border-r border-sky-600">準時</th>
+            <th class="py-3.5 px-2 font-bold border-r border-sky-600">補吃 / 漏服</th>
+            <th class="py-3.5 px-3 font-bold">單日達成率</th>
+          </tr>
+        `;
+        tbodyEl.innerHTML = weeklyRecordStats.map(r => {
+          const dayRate = Math.round(((r.onTime + r.late) / r.due) * 100);
+          return `
+            <tr class="hover:bg-sky-50/40 transition">
+              <td class="py-3 px-3 font-bold text-slate-800 bg-slate-50/70 border-r border-slate-200">${r.date}</td>
+              <td class="py-3 px-3 border-r border-slate-200">${formatCellBadge(r.morning)}</td>
+              <td class="py-3 px-3 border-r border-slate-200">${formatCellBadge(r.noon)}</td>
+              <td class="py-3 px-3 border-r border-slate-200">${formatCellBadge(r.evening)}</td>
+              <td class="py-3 px-2 border-r border-slate-200 font-semibold">${r.due}</td>
+              <td class="py-3 px-2 border-r border-slate-200 text-emerald-700 font-bold">${r.onTime}</td>
+              <td class="py-3 px-2 border-r border-slate-200">${r.late} / <span class="${r.missed > 0 ? 'text-rose-600 font-bold' : ''}">${r.missed}</span></td>
+              <td class="py-3 px-3 font-black ${dayRate === 100 ? 'text-emerald-600' : 'text-amber-600'}">${dayRate}%</td>
+            </tr>
+          `;
+        }).join('');
+        tfootEl.innerHTML = `
+          <tr>
+            <td colspan="4" class="py-3.5 px-4 text-right text-slate-700 border-r border-slate-200">一週總計彙總：</td>
+            <td class="py-3.5 px-2 border-r border-slate-200 text-slate-800">${totalDue}</td>
+            <td class="py-3.5 px-2 border-r border-slate-200 text-emerald-700">${totalOnTime}</td>
+            <td class="py-3.5 px-2 border-r border-slate-200 text-slate-700">${totalLate} / ${totalMissed}</td>
+            <td class="py-3.5 px-3 text-sky-700 font-black">${overallRate}%</td>
+          </tr>
+        `;
+      } else {
+        theadEl.innerHTML = `
+          <tr>
+            <th class="py-3.5 px-4 font-bold border-r border-sky-600">一個月統計週期</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">三餐平均開盒時間 (早/午/晚)</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">應服藥次數</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">準時完成</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">提醒後補吃</th>
+            <th class="py-3.5 px-3 font-bold border-r border-sky-600">漏服次數</th>
+            <th class="py-3.5 px-3 font-bold">週期達成率</th>
+          </tr>
+        `;
+        tbodyEl.innerHTML = monthlyRecordStats.map(r => {
+          const wkRate = Math.round(((r.onTime + r.late) / r.due) * 100);
+          return `
+            <tr class="hover:bg-sky-50/40 transition">
+              <td class="py-3.5 px-4 font-bold text-slate-800 bg-slate-50/70 border-r border-slate-200">${r.period}</td>
+              <td class="py-3.5 px-3 font-mono text-slate-600 border-r border-slate-200">${r.avgOpenTime}</td>
+              <td class="py-3.5 px-3 font-semibold border-r border-slate-200">${r.due} 次</td>
+              <td class="py-3.5 px-3 text-emerald-700 font-bold border-r border-slate-200">${r.onTime} 次</td>
+              <td class="py-3.5 px-3 text-amber-700 font-bold border-r border-slate-200">${r.late} 次</td>
+              <td class="py-3.5 px-3 ${r.missed > 0 ? 'text-rose-600 font-bold' : 'text-slate-500'} border-r border-slate-200">${r.missed} 次</td>
+              <td class="py-3.5 px-3 font-black text-sky-700">${wkRate}%</td>
+            </tr>
+          `;
+        }).join('');
+        tfootEl.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-3.5 px-4 text-right text-slate-700 border-r border-slate-200">一個月（30天）總計彙總：</td>
+            <td class="py-3.5 px-3 border-r border-slate-200 text-slate-800">${totalDue} 次</td>
+            <td class="py-3.5 px-3 border-r border-slate-200 text-emerald-700">${totalOnTime} 次</td>
+            <td class="py-3.5 px-3 border-r border-slate-200 text-amber-700">${totalLate} 次</td>
+            <td class="py-3.5 px-3 border-r border-slate-200 text-rose-600">${totalMissed} 次</td>
+            <td class="py-3.5 px-3 text-sky-700 font-black">${overallRate}%</td>
+          </tr>
+        `;
+      }
+    }
+    // ==================== 放藥格子編輯與逾時紅燈警報 ====================
+    function openSlotEditor(period, day) {
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      editingSlot = { period, day };
+      const currentVal = elder.schedule[period][day] || '08:00~08:10';
+      const parts = currentVal.split('~');
+      document.getElementById('slot-modal-title').textContent = `設定星期${day}（${period}）吃藥時間期限`;
+      document.getElementById('slot-start-time').value = parts[0] || '08:00';
+      document.getElementById('slot-end-time').value = parts[1] || '08:10';
+      openModal('modal-slot-editor');
+    }
+    function saveSlotTime() {
+      const start = document.getElementById('slot-start-time').value;
+      const end = document.getElementById('slot-end-time').value;
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      if (start && end) {
+        elder.schedule[editingSlot.period][editingSlot.day] = `${start}~${end}`;
+        saveUserEldersToStorage();
+        renderAllWorkspaceData();
+        closeModal('modal-slot-editor');
+        showToast(`已更新星期${editingSlot.day}（${editingSlot.period}）用藥期限為 ${start}~${end}`);
+      }
+    }
+    function clearSlotTime() {
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      elder.schedule[editingSlot.period][editingSlot.day] = '';
+      saveUserEldersToStorage();
+      renderAllWorkspaceData();
+      closeModal('modal-slot-editor');
+      showToast('已清空該時段設定');
+    }
+    function triggerMissedDoseAlert() {
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      const led = document.getElementById('pillbox-led-indicator');
+      const statusText = document.getElementById('pillbox-led-status-text');
+      const desc = document.getElementById('pillbox-led-desc');
+      const wave = document.getElementById('ai-voice-wave-badge');
+      const resetBtn = document.getElementById('reset-led-btn');
+      led.className = 'w-12 h-12 rounded-2xl pillbox-red-led text-white flex items-center justify-center shrink-0';
+      statusText.innerHTML = '<span class="text-rose-600">⚠️ 逾時未開盒！藥盒亮紅燈警報中</span>';
+      desc.textContent = '已超過 08:10 用藥期限仍未開盒取藥，AI 語音已自動啟動提醒並推播通知給照護者。';
+      wave.classList.remove('hidden');
+      wave.classList.add('flex');
+      resetBtn.classList.remove('hidden');
+      document.getElementById('missed-alert-detail').innerHTML =
+        `#${elder.id} ${elder.name} 已超過 <strong>08:10</strong> 仍未開啟藥盒！<br/>藥盒目前<strong>亮紅燈</strong>，AI 語音（${activeVoiceRole}）正持續提醒中。`;
+      openModal('modal-missed-alert');
+    }
+    function resetPillboxAlert() {
+      const led = document.getElementById('pillbox-led-indicator');
+      const statusText = document.getElementById('pillbox-led-status-text');
+      const desc = document.getElementById('pillbox-led-desc');
+      const wave = document.getElementById('ai-voice-wave-badge');
+      const resetBtn = document.getElementById('reset-led-btn');
+      led.className = 'w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm';
+      statusText.textContent = '藥盒燈號狀態：正常待命（綠燈）';
+      desc.textContent = '若超過設定的用藥期限（如 08:10）仍未開盒取藥，藥盒將自動亮紅燈、啟動 AI 語音持續提醒並發送通知。';
+      wave.classList.add('hidden');
+      wave.classList.remove('flex');
+      resetBtn.classList.add('hidden');
+      showToast('已解除紅燈警報狀態');
+    }
+    function addSpecialMedication() {
+      const nameInput = document.getElementById('special-med-name');
+      const noteInput = document.getElementById('special-med-note');
+      const name = nameInput.value.trim();
+      const note = noteInput.value.trim() || '依醫師指示服用';
+      if (!name) {
+        showToast('請輸入特殊用藥名稱');
+        return;
+      }
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      elder.specialMeds.push({ name, note });
+      saveUserEldersToStorage();
+      nameInput.value = '';
+      noteInput.value = '';
+      renderAllWorkspaceData();
+      showToast('已新增特殊用藥項目');
+    }
+    function removeSpecialMed(idx) {
+      const elder = getActiveElderOrToast();
+      if (!elder) return;
+      elder.specialMeds.splice(idx, 1);
+      saveUserEldersToStorage();
+      renderAllWorkspaceData();
+    }
+    function addNewReminderPrompt() {
+      if (!getActiveElderOrToast()) return;
+      const date = prompt('請輸入回診日期（例如：4/12）：', '4/12');
+      if (!date) return;
+      const title = prompt('請輸入提醒事件名稱（例如：骨科回診）：', '骨科回診');
+      if (!title) return;
+      eldersData[activeElderIndex].reminders.unshift({
+        date,
+        title,
+        location: '已新增回診行程',
+        tag: '新增提醒',
+        color: 'teal'
+      });
+      saveUserEldersToStorage();
+      renderAllWorkspaceData();
+      showToast(`已新增「${date} ${title}」`);
+    }
+    // ==================== ② AI 語音：選擇對象 + 導入影片音源 AI 克隆 ====================
+    function onVoiceTargetChange() {
+      const selectEl = document.getElementById('voice-target-select');
+      activeVoiceRole = selectEl.value;
+      syncVoiceRoleUI();
+      showToast(`已選擇「${activeVoiceRole}」語音對象`);
+    }
+    function syncVoiceRoleUI() {
+      const profile = voiceProfiles[activeVoiceRole];
+      document.getElementById('voice-target-select').value = activeVoiceRole;
+      document.getElementById('selected-role-display').textContent = activeVoiceRole;
+      document.getElementById('script-role-label').textContent = activeVoiceRole;
+      document.getElementById('selected-source-display').textContent = profile.sourceName;
+      document.getElementById('selected-pitch-display').textContent = `Pitch ${profile.pitch.toFixed(2)} · Rate ${profile.rate.toFixed(2)}`;
+      const badge = document.getElementById('voice-clone-status-badge');
+      if (profile.cloned) {
+        badge.className = 'text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full';
+        badge.textContent = `${activeVoiceRole}克隆聲紋已就緒`;
+      } else {
+        badge.className = 'text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full';
+        badge.textContent = '待執行 AI 克隆';
+      }
+      const videoWrap = document.getElementById('voice-video-preview-wrap');
+      const videoPlayer = document.getElementById('voice-video-player');
+      if (profile.pendingMediaUrl) {
+        videoPlayer.src = profile.pendingMediaUrl;
+        videoWrap.classList.remove('hidden');
+        document.getElementById('imported-media-name').textContent = `已導入：${profile.pendingMediaName}`;
+        document.getElementById('imported-media-info').textContent = '影片音源已載入，點擊「執行 AI 語音克隆」即可抽出聲紋';
+      } else {
+        videoWrap.classList.add('hidden');
+        videoPlayer.removeAttribute('src');
+        document.getElementById('imported-media-name').textContent = '尚未導入新影片（使用目前選定角色聲紋）';
+        document.getElementById('imported-media-info').textContent = '點擊「導入影片 / 音源檔」可匯入家人影片抽取音源進行 AI 克隆';
+      }
+    }
+    function handleVoiceMediaImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      const profile = voiceProfiles[activeVoiceRole];
+      profile.pendingMediaName = file.name;
+      profile.pendingMediaUrl = objectUrl;
+      profile.cloned = false;
+      syncVoiceRoleUI();
+      showToast(`🎬 已導入「${file.name}」，可點擊「執行 AI 語音克隆」`);
+    }
+    function startAiVoiceCloning() {
+      const profile = voiceProfiles[activeVoiceRole];
+      const progressBox = document.getElementById('clone-progress-box');
+      const progressBar = document.getElementById('clone-progress-bar');
+      const progressLabel = document.getElementById('clone-progress-label');
+      const progressPercent = document.getElementById('clone-progress-percent');
+      clearInterval(cloneTimer);
+      progressBox.classList.remove('hidden');
+      let pct = 0;
+      progressBar.style.width = '0%';
+      progressPercent.textContent = '0%';
+      const stages = [
+        '正在從影片/音源分離人聲頻譜...',
+        `正在建立「${activeVoiceRole}」專屬聲紋特徵向量...`,
+        '正在校準語調起伏與華語發音自然度...'
+      ];
+      cloneTimer = setInterval(() => {
+        pct += 20;
+        if (pct > 100) pct = 100;
+        progressBar.style.width = `${pct}%`;
+        progressPercent.textContent = `${pct}%`;
+        progressLabel.textContent = stages[Math.min(stages.length - 1, Math.floor((pct - 1) / 35))];
+        if (pct >= 100) {
+          clearInterval(cloneTimer);
+          const sourceLabel = profile.pendingMediaName
+            ? `影片音源：${profile.pendingMediaName}`
+            : `自訂微調「${activeVoiceRole}」聲紋模型`;
+          profile.sourceName = sourceLabel;
+          profile.cloned = true;
+          // 依角色微調音色參數，讓不同對象聽感有區別
+          if (activeVoiceRole === '女兒') { profile.pitch = 1.16; profile.rate = 0.96; }
+          if (activeVoiceRole === '兒子') { profile.pitch = 0.86; profile.rate = 0.94; }
+          if (activeVoiceRole === '孫子') { profile.pitch = 1.03; profile.rate = 1.05; }
+          if (activeVoiceRole === '孫女') { profile.pitch = 1.25; profile.rate = 1.02; }
+          syncVoiceRoleUI();
+          document.getElementById('clone-result-hint').textContent =
+            `✅ 已完成「${activeVoiceRole}」AI 語音克隆（${sourceLabel}），可立即輸入文字播報！`;
+          showToast(`✨ 已完成「${activeVoiceRole}」AI 語音克隆！`);
+        }
+      }, 220);
+    }
+    function playClonedVoiceFromInput(type) {
+      const rawText = type === 'urgent'
+        ? document.getElementById('voice-urgent-script').value.trim()
+        : document.getElementById('voice-normal-script').value.trim();
+      const textToSpeak = rawText || `長輩您好，這是${activeVoiceRole}的 AI 克隆語音提醒，記得準時吃藥喔！`;
+      const profile = voiceProfiles[activeVoiceRole];
+      const modeLabel = type === 'urgent' ? '逾時警告語音' : '準時提醒語音';
+      const banner = document.getElementById('cloned-playback-banner');
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      document.getElementById('cloned-playback-title').textContent =
+        `AI 克隆語音播報中（對象：${activeVoiceRole} · ${modeLabel}）`;
+      document.getElementById('cloned-playback-text').textContent = `內容：「${textToSpeak}」`;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(textToSpeak);
+        utter.lang = 'zh-TW';
+        utter.pitch = profile.pitch;
+        utter.rate = profile.rate;
+        utter.onend = () => {
+          showToast(`已完成「${activeVoiceRole}」克隆語音播報`);
+        };
+        window.speechSynthesis.speak(utter);
+      }
+      showToast(`🔊 以「${activeVoiceRole}」克隆聲音播報輸入欄文字`);
+    }
+    function stopClonedVoice() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      const banner = document.getElementById('cloned-playback-banner');
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+      showToast('已停止語音播報');
+    }
+    // ==================== ④ 上傳功能：相機 / 相簿 / 檔案 選項欄 ====================
+    function openUploadSourceModal() {
+      openModal('modal-upload-source');
+    }
+    function triggerUploadMode(mode) {
+      closeModal('modal-upload-source');
+      openSubPage('page-upload');
+      if (mode === 'camera') {
+        openCameraCaptureModal();
+      } else if (mode === 'album') {
+        const albumInput = document.getElementById('input-album-picker');
+        albumInput.value = '';
+        albumInput.click();
+      } else if (mode === 'file') {
+        const fileInput = document.getElementById('input-file-picker');
+        fileInput.value = '';
+        fileInput.click();
+      }
+    }
+    async function openCameraCaptureModal() {
+      openModal('modal-camera-capture');
+      const video = document.getElementById('camera-video-preview');
+      const fallback = document.getElementById('camera-fallback-notice');
+      const btnSnap = document.getElementById('btn-take-photo');
+      video.classList.remove('hidden');
+      fallback.classList.add('hidden');
+      btnSnap.classList.remove('hidden');
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          video.srcObject = cameraStream;
+        } else {
+          throw new Error('Camera API unavailable');
+        }
+      } catch (err) {
+        video.classList.add('hidden');
+        btnSnap.classList.add('hidden');
+        fallback.classList.remove('hidden');
+      }
+    }
+    function closeCameraModal() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      closeModal('modal-camera-capture');
+    }
+    function captureCameraPhoto() {
+      const video = document.getElementById('camera-video-preview');
+      const canvas = document.getElementById('camera-capture-canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const nowStr = formatNowTime();
+      uploadedItems.unshift({
+        name: `藥袋即時拍照_${nowStr.replace(/[\/:\s]/g, '')}.jpg`,
+        source: '相機直接拍照',
+        time: nowStr,
+        size: '960 KB',
+        type: 'image',
+        previewUrl: dataUrl
+      });
+      closeCameraModal();
+      renderUploadedFiles();
+      showToast('📸 相機拍照完成並已成功上傳！');
+    }
+    function handleSelectedUpload(event, sourceLabel) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const isImg = file.type.startsWith('image/');
+      const sizeText = file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      const addRecord = (previewUrl) => {
+        uploadedItems.unshift({
+          name: file.name,
+          source: sourceLabel,
+          time: formatNowTime(),
+          size: sizeText,
+          type: isImg ? 'image' : 'file',
+          previewUrl: previewUrl
+        });
+        renderUploadedFiles();
+        showToast(`✅ 已從「${sourceLabel}」成功上傳：${file.name}`);
+      };
+      if (isImg) {
+        const reader = new FileReader();
+        reader.onload = (e) => addRecord(e.target.result);
+        reader.readAsDataURL(file);
+      } else {
+        addRecord(null);
+      }
+    }
+    function renderUploadedFiles() {
+      const container = document.getElementById('uploaded-files-list');
+      const countBadge = document.getElementById('uploaded-count-badge');
+      if (!container) return;
+      countBadge.textContent = `共 ${uploadedItems.length} 筆資料`;
+      container.innerHTML = uploadedItems.map((item, idx) => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5 min-w-0">
+            ${item.previewUrl
+              ? `<img src="${item.previewUrl}" alt="${item.name}" class="w-12 h-12 rounded-xl object-cover border border-slate-300 shrink-0" />`
+              : `<div class="w-12 h-12 rounded-xl ${item.type === 'image' ? 'bg-teal-100 text-teal-600' : 'bg-indigo-100 text-indigo-600'} flex items-center justify-center text-lg shrink-0">
+                   <i class="fa-solid ${item.type === 'image' ? 'fa-image' : 'fa-file-lines'}"></i>
+                 </div>`
+            }
+            <div class="min-w-0">
+              <div class="font-bold text-slate-800 text-sm truncate">${item.name}</div>
+              <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold text-indigo-600">${item.source}</span>
+                <span>${item.size} · ${item.time}</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="deleteUploadedItem(${idx})" class="text-slate-400 hover:text-rose-600 p-2 cursor-pointer" title="刪除">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+    function deleteUploadedItem(idx) {
+      uploadedItems.splice(idx, 1);
+      renderUploadedFiles();
+      showToast('已移除該筆上傳資料');
+    }
+    function formatNowTime() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    // ==================== 通用彈窗與 Toast ====================
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-text').textContent = msg;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+      }, 2800);
+    }
+    // 初始化：若啟用「記住我」且有已登入工作階段，直接進入藥盒；否則顯示註冊/登入畫面
+    (function initAuth() {
+      syncRememberMeUI();
+      const savedEmail = localStorage.getItem(STORAGE_SESSION_KEY);
+      const users = loadUsers();
+      const activeUser = users.find(u => u.email === savedEmail);
+      if (rememberMeEnabled && activeUser) {
+        currentCaregiver = activeUser;
+        enterWorkspace();
+      } else {
+        switchMainScreen('view-auth');
+        switchAuthStep('entry');
+      }
+    })();
+  </script>
+</body>
+</html>
